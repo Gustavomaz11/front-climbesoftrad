@@ -6,7 +6,8 @@ export const downloadRouterInstaller = async (unit: HospitalUnit) => {
   const response = await apiRequest(`/hospital-units/${unit.id}/router-installer`, { method: 'POST' }, { authenticated: true })
   if (!response.ok) throw new HttpResponseError(response.status)
   const url = URL.createObjectURL(await response.blob()), anchor = document.createElement('a')
-  anchor.href = url; anchor.download = `Router-${unit.id}.msi`; anchor.click()
+  const extension = response.headers.get('Content-Type')?.includes('application/zip') ? 'zip' : 'msi'
+  anchor.href = url; anchor.download = `Router-${unit.id}.${extension}`; anchor.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 

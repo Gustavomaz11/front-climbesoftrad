@@ -11,6 +11,7 @@ import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmActionModal } from '../../components/ui/ConfirmActionModal'
 import { useAuthentication } from '../auth/auth-context'
+import { HttpResponseError } from '../auth/auth-http-client'
 import { hasPermission } from '../auth/auth.types'
 
 
@@ -64,7 +65,11 @@ export const HospitalUnitsSettingsPage = ({createOnOpen=false}: {createOnOpen?:b
   const download = async (unit: HospitalUnit) => {
     setDownloading(unit.id); setDownloadError('')
     try { await downloadRouterInstaller(unit) }
-    catch { setDownloadError('Não foi possível preparar o Router. Confira a conexão e a configuração HTTPS da plataforma e tente novamente.') }
+    catch (error) {
+      setDownloadError(error instanceof HttpResponseError && error.status === 503
+        ? 'O instalador do Router está indisponível no servidor. Aguarde a disponibilização do pacote para fazer o download.'
+        : 'Não foi possível baixar o Router. Verifique a conexão e tente novamente.')
+    }
     finally { setDownloading(null) }
   }
 
