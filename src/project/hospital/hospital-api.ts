@@ -18,6 +18,9 @@ export interface HospitalIntake {
   files: Array<{ id: string; name: string; status: string; sizeBytes: number }>
 }
 export const listHospitalIntakes = () => apiRequestJson<HospitalIntake[]>('/hospital/intakes', {}, { authenticated: true })
+export interface ManualDeliveryReceipt { expected: number; validated: number; failed: number; intakeIds: string[] }
+export const getManualDeliveryReceipt = (unitId: string, deliveryId: string) =>
+  apiRequestJson<ManualDeliveryReceipt>(`/hospital/intakes/deliveries/${unitId}/${deliveryId}`, {}, { authenticated: true })
 export const getHospitalIntake = (id: string) => apiRequestJson<HospitalIntake>(`/hospital/intakes/${id}`, {}, { authenticated: true })
 export const getHospitalDicomViewer = (id: string, signal: AbortSignal) =>
   apiRequestJson<{ url: string; expiresAt: string; instanceCount: number }>(`/hospital/intakes/${id}/images/viewer`, { method: 'POST', signal }, { authenticated: true })

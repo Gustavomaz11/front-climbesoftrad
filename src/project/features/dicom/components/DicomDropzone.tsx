@@ -15,7 +15,7 @@ export function DicomDropzone({ hospitalIntake, disabled, reading, onFiles }: Pr
   const [dragging, setDragging] = useState(false)
   const supportsFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files')
   const title = reading ? 'Preparando os exames…'
-    : disabled ? 'Enviando os exames…'
+    : disabled ? hospitalIntake ? 'Recebendo os arquivos no hospital…' : 'Enviando os exames…'
     : dragging ? 'Solte os exames para adicioná-los'
     : 'Arraste e solte seus exames aqui'
   return (
