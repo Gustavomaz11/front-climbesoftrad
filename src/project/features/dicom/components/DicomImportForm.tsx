@@ -7,6 +7,7 @@ import { sendResumableFile } from '../../uploads/resumable-upload'
 import { getUploadLimits } from '../../uploads/upload-limits'
 import { cancelUpload } from '../../uploads/upload-api'
 import { hospitalDelivery } from '../../../hospital/hospital-delivery'
+import { openRouterBatch } from '../../../hospital/router-review-batch'
 export const DicomImportForm = ({ onDone, hospitalIntake = false }: { onDone: () => void; hospitalIntake?: boolean }) => {
   const { user } = useAuthentication()
   const units =
@@ -25,6 +26,9 @@ export const DicomImportForm = ({ onDone, hospitalIntake = false }: { onDone: ()
   const controller = useRef<AbortController | null>(null),
     session = useRef<string | null>(null)
   const delivery = useRef<Awaited<ReturnType<typeof hospitalDelivery>> | null>(null)
+  const [batchUnit, setBatchUnit] = useState<string | null>(null)
+  const [reading, setReading] = useState(false)
+  const selection = useRef(0)
   useEffect(() => {
     let active = true
     void getUploadLimits()
@@ -40,10 +44,26 @@ export const DicomImportForm = ({ onDone, hospitalIntake = false }: { onDone: ()
     }
   }, [])
   const choose = async (selected: File[]) => {
+    const revision = ++selection.current
     delivery.current = null
-    setFiles(selected)
+    setBatchUnit(null)
+    setFiles([])
+    setReading(true)
     setError('')
     setPreview([])
+    if (hospitalIntake && selected.some(file => /\.csrlote$/i.test(file.name))) {
+      try {
+        if (selected.length !== 1) throw new Error('Escolha um lote do Router por vez.')
+        const batch = await openRouterBatch(selected[0]!, units.map(unit => unit.id))
+        if (revision !== selection.current) return
+        setUnitId(batch.unitId); setBatchUnit(batch.unitId); delivery.current = batch.plan
+        selected = batch.files
+      } catch (err) {
+        if (revision === selection.current) { setError(err instanceof Error ? err.message : 'Não foi possível abrir o lote.'); setReading(false) }
+        return
+      }
+    }
+    setFiles(selected)
     try {
       const rows = []
       for (const file of selected.slice(0, 20)) {
@@ -57,16 +77,19 @@ export const DicomImportForm = ({ onDone, hospitalIntake = false }: { onDone: ()
           study: parsed.string('x0020000d') ?? 'UID ausente',
         })
       }
-      setPreview(rows)
+      if (revision === selection.current) setPreview(rows)
     } catch {
-      setError(
+      if (revision === selection.current) setError(
         'Um arquivo não possui cabeçalho DICOM compatível. A validação final será feita no servidor.',
       )
-    }
+    } finally { if (revision === selection.current) setReading(false) }
   }
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!limit || !unitId || !files.length) return
+    if (reading || busy || !limit || !unitId || !files.length) return
+    if (batchUnit && (batchUnit !== unitId || !units.some(unit => unit.id === batchUnit))) {
+      setError('Confira o acesso à unidade do lote.'); return
+    }
     if (hospitalIntake && files.length > 10000) { setError('Selecione até 10.000 arquivos por envio.'); return }
     if (files.some((file) => !file.size || file.size > limit)) {
       setError('Um arquivo está vazio ou excede o limite por instância.')
@@ -91,6 +114,7 @@ export const DicomImportForm = ({ onDone, hospitalIntake = false }: { onDone: ()
         )
       }
       setFiles([])
+      setBatchUnit(null)
       delivery.current = null
       setPreview([])
       onDone()
@@ -115,7 +139,7 @@ export const DicomImportForm = ({ onDone, hospitalIntake = false }: { onDone: ()
         Unidade de destino
         <SurfaceNativeSelect
           value={unitId}
-          disabled={busy}
+          disabled={busy || reading || batchUnit !== null}
           required
           onChange={(event) => setUnitId(event.target.value)}
           className="mt-1 w-full rounded-lg border p-2"
@@ -133,12 +157,13 @@ export const DicomImportForm = ({ onDone, hospitalIntake = false }: { onDone: ()
         <input
           type="file"
           multiple
-          accept=".dcm,application/dicom"
+          accept={hospitalIntake ? '.csrlote,.dcm,application/dicom' : '.dcm,application/dicom'}
           disabled={busy}
           onChange={(event) => void choose(Array.from(event.target.files ?? []))}
           className="mt-2 block w-full text-sm"
         />
       </label>
+      {batchUnit && <p className="text-sm" role="status">Lote do Router com {files.length} arquivo(s) para <strong>{units.find(unit => unit.id === batchUnit)?.name}</strong>. Confira a unidade antes de confirmar.</p>}
       {preview.map((item) => (
         <div key={item.name + item.study} className="rounded border p-2 text-xs">
           <p>
@@ -164,8 +189,8 @@ export const DicomImportForm = ({ onDone, hospitalIntake = false }: { onDone: ()
         </p>
       ) : null}
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy || !files.length || !unitId || !limit}>
-          {busy ? 'Importando…' : hospitalIntake ? 'Adicionar à preparação' : 'Confirmar importação'}
+        <Button type="submit" disabled={busy || reading || !files.length || !unitId || !limit}>
+          {busy ? 'Importando…' : batchUnit ? 'Confirmar envio do lote' : hospitalIntake ? 'Adicionar à preparação' : 'Confirmar importação'}
         </Button>
         {busy ? (
           <>

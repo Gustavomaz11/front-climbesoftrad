@@ -6,7 +6,7 @@ export const lookupUnitCnpj = (cnpj: string) => apiRequestJson<CnpjCompany>('/ho
 const installerPath = (unitId: string) => `/hospital-units/${encodeURIComponent(unitId)}/router-installer`
 
 export const getRouterInstallerAvailability = (unitId: string, signal: AbortSignal) =>
-  apiRequestJson<{ available: boolean }>(installerPath(unitId), { signal }, { authenticated: true })
+  apiRequestJson<{ available: boolean; mode?: 'review' }>(installerPath(unitId), { signal }, { authenticated: true })
 
 export const issueRouterSetupCode = (signal: AbortSignal) =>
   apiRequestJson<{ code: string; expiresAt: string }>('/router-setup/codes', { method: 'POST', signal }, { authenticated: true })
