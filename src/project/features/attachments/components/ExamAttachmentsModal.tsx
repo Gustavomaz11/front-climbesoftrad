@@ -11,6 +11,7 @@ import {
   type ExamAttachment,
 } from '../exam-attachments.types'
 import { AttachmentViewer } from './AttachmentViewer'
+import { downloadAttachment } from '../download-attachment'
 import { ExamAttachmentUpload } from './ExamAttachmentUpload'
 import { UploadSessionsList } from '../../uploads/components/UploadSessionsList'
 
@@ -63,7 +64,9 @@ export const ExamAttachmentsModal = ({
     setBusy(true)
     setError('')
     try {
-      setViewer(await openExamAttachment(examId, item.id))
+      const access = await openExamAttachment(examId, item.id)
+      if (item.category === 'HOSPITAL') downloadAttachment(access.url, item.name)
+      else setViewer(access)
     } catch {
       setError(
         'Arquivo indisponível, sem autorização ou com integridade pendente. Atualize a lista e tente novamente.',
@@ -147,7 +150,7 @@ export const ExamAttachmentsModal = ({
                       <div className="min-w-0 flex-1">
                         <p className="break-all font-bold text-foreground">{item.name}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {attachmentCategoryLabels[item.category]} · Versão {item.version} ·{' '}
+                          {item.category === 'HOSPITAL' ? 'Anexo do hospital' : attachmentCategoryLabels[item.category]} · Versão {item.version} ·{' '}
                           {item.current ? 'Vigente' : 'Substituída'} ·{' '}
                           {(item.sizeBytes / 1024).toFixed(1)} KB
                         </p>
@@ -165,10 +168,10 @@ export const ExamAttachmentsModal = ({
                   disabled={busy || uploadBusy || item.validationStatus!=='APPROVED'}
                           onClick={() => void open(item)}
                         >
-                          Visualizar
+                          {item.category === 'HOSPITAL' ? 'Baixar' : 'Visualizar'}
                         </Button>
                 {canRevalidate&&item.validationStatus!=='APPROVED'?<Button size="sm" variant="outline" disabled={busy} onClick={()=>{if(!examId)return;setBusy(true);void revalidateExamAttachment(examId,item.id).then(()=>setReload(x=>x+1)).catch(()=>setError('Não foi possível revalidar o anexo.')).finally(()=>setBusy(false))}}>Revalidar arquivo</Button>:null}
-                        {canUpload && item.current ? (
+                        {canUpload && item.current && item.category !== 'HOSPITAL' ? (
                           <Button
                             size="sm"
                             variant="ghost"

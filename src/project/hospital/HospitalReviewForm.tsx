@@ -1,13 +1,15 @@
 import { Input as SurfaceInput } from '@/components/ui/input'
 import { NativeSelect as SurfaceNativeSelect } from '@/components/ui/native-select'
 import { useState, type FormEvent } from 'react'
-import { Send, Save } from 'lucide-react'
+import { ClipboardList, Paperclip, Send, Save } from 'lucide-react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { examPriorities } from '../features/exams/exam.types'
 import { ModalitySelect } from '../features/exam-modalities/ModalitySelect'
 import { intakeError, saveHospitalIntake, type HospitalIntake } from './hospital-api'
 import { HospitalDicomPreview } from './HospitalDicomPreview'
+import { HospitalReviewAttachments } from './HospitalReviewAttachments'
 import { initialHospitalFields, reviewedHospitalFields } from './hospital-review-fields'
 const fieldClass = 'mt-1 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm focus:border-cyan-600 focus:outline-cyan-600 disabled:bg-muted'
 
@@ -16,6 +18,8 @@ export const HospitalReviewForm = ({ intake, canSubmit, onClose, onDone }: {
 }) => {
   const [fields, setFields] = useState<Record<string, string>>(() => initialHospitalFields(intake))
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const [tab, setTab] = useState('exam')
+  const [documents, setDocuments] = useState({ version: intake.version, attachments: intake.attachments ?? [] })
   const readOnly = intake.status !== 'DRAFT' || !canSubmit
   const fieldsLocked = readOnly || !!intake.examId
   const update = (key: string, value: string) => setFields(previous => ({ ...previous, [key]: value }))
@@ -25,7 +29,7 @@ export const HospitalReviewForm = ({ intake, canSubmit, onClose, onDone }: {
     setError('')
     try {
       const payload = intake.examId && intake.submittedFields ? { ...intake.submittedFields } : reviewedHospitalFields(fields)
-      await saveHospitalIntake(intake, payload, submit)
+      await saveHospitalIntake({ ...intake, version: documents.version }, payload, submit)
       onDone(submit)
     } catch (failure) { setError(intakeError(failure)) }
     finally { setBusy(false) }
@@ -40,6 +44,16 @@ export const HospitalReviewForm = ({ intake, canSubmit, onClose, onDone }: {
         disabled={busy || fieldsLocked} className={fieldClass} />
     </label>
   return <Modal open title={readOnly ? 'Dados do estudo' : 'Revisar e enviar para o ClimbeSoftRad'} description="Conferência do hospital" size="lg" dismissible={!busy} onClose={onClose}>
+    <Tabs value={tab} onValueChange={setTab} className="mt-3">
+      <TabsList aria-label="Conferência do hospital">
+        <TabsTrigger value="exam" disabled={busy}><ClipboardList size={15} /> Dados do exame</TabsTrigger>
+        <TabsTrigger value="attachments" disabled={busy}><Paperclip size={15} /> Anexos{documents.attachments.length > 0 && ` (${documents.attachments.length})`}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="attachments">
+        <HospitalReviewAttachments intakeId={intake.id} state={documents} onChange={setDocuments} busy={busy} onBusy={setBusy} readOnly={readOnly} />
+        <div className="mt-4 flex justify-end border-t pt-4"><Button variant="outline" disabled={busy} onClick={() => setTab('exam')}>Voltar aos dados do exame</Button></div>
+      </TabsContent>
+      <TabsContent value="exam">
       <p className="mt-3 text-sm text-muted-foreground">Os campos disponíveis foram preenchidos a partir do DICOM. Confira a identificação do paciente e complete os campos obrigatórios.</p>
       {intake.status !== 'RECEIVING' && <HospitalDicomPreview intakeId={intake.id} />}
       <div className={`mt-4 rounded-lg p-3 text-sm ${intake.destination ? 'bg-muted text-cyan-900' : 'bg-amber-500/10 text-amber-900'}`}>
@@ -97,5 +111,7 @@ export const HospitalReviewForm = ({ intake, canSubmit, onClose, onDone }: {
             <Button type="submit" disabled={busy || !intake.destination} leftIcon={<Send size={16} />}>{busy ? 'Processando…' : 'Enviar para o ClimbeSoftRad'}</Button></>}
         </div>
       </form>
+      </TabsContent>
+    </Tabs>
   </Modal>
 }

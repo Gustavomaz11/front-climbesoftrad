@@ -25,7 +25,7 @@ export const ExamAttachmentUpload = ({
   onCancel: () => void
   onBusyChange: (busy: boolean) => void
 }) => {
-  const [category, setCategory] = useState<AttachmentCategory>(previous?.category ?? 'ORDER'),
+  const [category, setCategory] = useState<AttachmentCategory>(previous && previous.category !== 'HOSPITAL' ? previous.category : 'ORDER'),
     [file, setFile] = useState<File | null>(null),
     [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false),
