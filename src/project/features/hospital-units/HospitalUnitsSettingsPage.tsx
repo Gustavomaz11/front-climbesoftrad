@@ -6,28 +6,31 @@ import { Card as SurfaceCard } from '@/components/ui/card'
 import { UnitMembersModal } from '../companies/components/UnitMembersModal'
 import { Ban, Building2, LoaderCircle, Plus, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmActionModal } from '../../components/ui/ConfirmActionModal'
 import { useAuthentication } from '../auth/auth-context'
-import { HttpResponseError } from '../auth/auth-http-client'
 import { hasPermission } from '../auth/auth.types'
-
-
-
 import { CreateHospitalUnitModal } from './components/CreateHospitalUnitModal'
+import { RouterInstallerModal } from './components/RouterInstallerModal'
+import { useRouterInstallerDownload } from './useRouterInstallerDownload'
 import type { HospitalUnit } from './hospital-unit.types'
 import {
   listHospitalUnitsForAdministration,
   reactivateHospitalUnit,
   revokeHospitalUnit,
-  downloadRouterInstaller,
 } from './hospital-units-api'
+
+type RouterUnit = Pick<HospitalUnit, 'id' | 'name'>
+type SavedUnitState = { createdUnit: RouterUnit; companyId: string }
 
 export const HospitalUnitsSettingsPage = ({createOnOpen=false}: {createOnOpen?:boolean}) => {
   const { user, refreshUser } = useAuthentication()
   const navigate = useNavigate()
+  const location = useLocation()
+  const registration = location.state as SavedUnitState | null
+  const createdUnit = registration && registration.companyId === user?.activeCompany?.id ? registration.createdUnit : null
 
   const [membersUnit, setMembersUnit] = useState<HospitalUnit | null>(null)
   const [editingUnit, setEditingUnit] = useState<HospitalUnit | null>(null)
@@ -40,7 +43,7 @@ export const HospitalUnitsSettingsPage = ({createOnOpen=false}: {createOnOpen?:b
   const [actionTarget, setActionTarget] = useState<HospitalUnit | null>(null)
   const [changingStatus, setChangingStatus] = useState(false)
   const [reloadVersion, setReloadVersion] = useState(0)
-  const [downloading, setDownloading] = useState<string | null>(null)
+  const { download, downloadingUnit } = useRouterInstallerDownload()
   const [downloadError, setDownloadError] = useState('')
 
   useEffect(() => {
@@ -62,15 +65,11 @@ export const HospitalUnitsSettingsPage = ({createOnOpen=false}: {createOnOpen?:b
       window.clearInterval(timer)
     }
   }, [reloadVersion])
-  const download = async (unit: HospitalUnit) => {
-    setDownloading(unit.id); setDownloadError('')
-    try { await downloadRouterInstaller(unit) }
-    catch (error) {
-      setDownloadError(error instanceof HttpResponseError && error.status === 503
-        ? 'O instalador do Router está indisponível no servidor. Aguarde a disponibilização do pacote para fazer o download.'
-        : 'Não foi possível baixar o Router. Verifique a conexão e tente novamente.')
-    }
-    finally { setDownloading(null) }
+  const downloadFromList = async (unitId: string) => {
+    setDownloadError('')
+    const result = await download(unitId)
+    if (result === 'unavailable') setDownloadError('O instalador ainda não está disponível para esta unidade.')
+    if (result === 'failed') setDownloadError('Não foi possível baixar o Router. Confira sua conexão e o acesso à unidade.')
   }
 
   if (!user) return null
@@ -165,7 +164,7 @@ export const HospitalUnitsSettingsPage = ({createOnOpen=false}: {createOnOpen?:b
                       </SurfaceTableCell>
                       <SurfaceTableCell className="px-4 py-4"><p className={`text-xs font-bold ${unit.active && unit.router?.status === 'ONLINE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>{unit.active && unit.router?.status === 'ONLINE' ? 'Online' : unit.router?.installed ? 'Offline' : 'Não instalado'}</p>{unit.router?.lastSeenAt && <p className="mt-1 text-xs text-muted-foreground">Última conexão: {new Date(unit.router.lastSeenAt).toLocaleString('pt-BR')}</p>}</SurfaceTableCell>
                       <SurfaceTableCell className="px-4 py-4 text-right">
-                        {hasPermission(user, 'units.create') && <Button variant="outline" size="sm" disabled={!unit.active || downloading !== null} onClick={() => void download(unit)}>{downloading === unit.id ? 'Preparando Router…' : 'Baixar Router Instalável'}</Button>}
+                        <Button variant="outline" size="sm" disabled={!unit.active || downloadingUnit !== null} onClick={() => void downloadFromList(unit.id)}>{downloadingUnit === unit.id ? 'Preparando Router…' : 'Baixar Router Instalável'}</Button>
                         {hasPermission(user, 'units.create') ? (
                           <Button
                             variant="outline"
@@ -229,11 +228,18 @@ export const HospitalUnitsSettingsPage = ({createOnOpen=false}: {createOnOpen?:b
         unit={editingUnit}
         open={modalOpen}
         onClose={() => {setModalOpen(false);if(createOnOpen)navigate('/settings/units/list')}}
-        onCreated={() => {
+        onSaved={saved => {
+          setModalOpen(false)
           setReloadVersion((value) => value + 1)
+          if (!editingUnit) navigate('/settings/units/list', {
+            replace: true,
+            state: { createdUnit: { id: saved.id, name: saved.name }, companyId: user.activeCompany?.id },
+          })
           void refreshUser().catch(() => {})
         }}
       />
+      {createdUnit && <RouterInstallerModal units={[createdUnit]} justCreated
+        onClose={() => navigate('/settings/units/list', { replace: true, state: null })} />}
       <ConfirmActionModal
         open={Boolean(actionTarget)}
         title={actionTarget?.active ? 'Revogar unidade' : 'Reativar unidade'}

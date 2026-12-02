@@ -23,9 +23,9 @@ const schema = z.object({
   contactPhone: z.string().trim().min(8, 'Informe o telefone.').max(30), contactEmail: z.string().trim().email('Informe um e-mail válido.').max(254),
 })
 type FormValues = z.infer<typeof schema>
-interface Props { unit?: HospitalUnit | null; open: boolean; onClose: () => void; onCreated: () => void }
+interface Props { unit?: HospitalUnit | null; open: boolean; onClose: () => void; onSaved: (unit: HospitalUnit) => void }
 
-export const CreateHospitalUnitModal = ({ unit, open, onClose, onCreated }: Props) => {
+export const CreateHospitalUnitModal = ({ unit, open, onClose, onSaved }: Props) => {
   const [error, setError] = useState(''), [lookupError, setLookupError] = useState(''), [looking, setLooking] = useState(false)
   const lookupVersion = useRef(0), lastCnpj = useRef('')
   const invalidateLookup = useCallback(() => { lookupVersion.current++ }, [])
@@ -65,7 +65,11 @@ export const CreateHospitalUnitModal = ({ unit, open, onClose, onCreated }: Prop
   const submit = async (values: FormValues) => {
     setError('')
     const payload = { ...values, cnpj: normalize(values.cnpj), name: (values.tradeName || values.legalName).slice(0, 120) }
-    try { if (unit) await updateHospitalUnit(unit.id, payload); else await createHospitalUnit(payload); onCreated(); invalidateLookup(); onClose() }
+    try {
+      const saved = unit ? await updateHospitalUnit(unit.id, payload) : await createHospitalUnit(payload)
+      invalidateLookup()
+      onSaved(saved)
+    }
     catch { setError('Não foi possível salvar. Confira o CNPJ, os campos obrigatórios e se a unidade já está cadastrada.') }
   }
   const text = (key: 'legalName' | 'tradeName' | 'internalIdentifier' | 'contactPhone' | 'contactEmail', label: string, required = true) =>

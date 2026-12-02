@@ -1,13 +1,27 @@
 import { apiRequest, apiRequestJson, HttpResponseError } from '../auth/auth-http-client'
+import { companyRequestContext } from '../companies/company-request-context'
 import type { CnpjCompany, CreateHospitalUnitPayload, HospitalUnit } from './hospital-unit.types'
 
 export const lookupUnitCnpj = (cnpj: string) => apiRequestJson<CnpjCompany>('/hospital-units/cnpj-lookup', { method: 'POST', body: JSON.stringify({ cnpj }) }, { authenticated: true })
-export const downloadRouterInstaller = async (unit: HospitalUnit) => {
-  const response = await apiRequest(`/hospital-units/${unit.id}/router-installer`, { method: 'POST' }, { authenticated: true })
+const installerPath = (unitId: string) => `/hospital-units/${encodeURIComponent(unitId)}/router-installer`
+
+export const getRouterInstallerAvailability = (unitId: string, signal: AbortSignal) =>
+  apiRequestJson<{ available: boolean }>(installerPath(unitId), { signal }, { authenticated: true })
+
+export const downloadRouterInstaller = async (unitId: string, signal: AbortSignal) => {
+  const stamp = companyRequestContext.capture()
+  const response = await apiRequest(installerPath(unitId), { method: 'POST', signal }, { authenticated: true })
   if (!response.ok) throw new HttpResponseError(response.status)
-  const url = URL.createObjectURL(await response.blob()), anchor = document.createElement('a')
-  const extension = response.headers.get('Content-Type')?.includes('application/zip') ? 'zip' : 'msi'
-  anchor.href = url; anchor.download = `Router-${unit.id}.${extension}`; anchor.click()
+  const type = response.headers.get('Content-Type')?.split(';')[0]
+  if (type !== 'application/zip' && type !== 'application/x-msi') throw new Error('Formato de instalador inesperado.')
+  const blob = await response.blob()
+  companyRequestContext.assertCurrent(stamp)
+  signal.throwIfAborted()
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `Router-${unitId}.${type === 'application/zip' ? 'zip' : 'msi'}`
+  anchor.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
