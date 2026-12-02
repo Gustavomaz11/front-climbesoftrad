@@ -19,4 +19,11 @@ describe('Hospital delivery manifest', () => {
     expect((await hospitalDelivery('another-unit', 'user', files)).id).not.toBe(first.id)
     expect((await hospitalDelivery('unit', 'another-user', files)).id).not.toBe(first.id)
   })
+  it('distinguishes changed ZIP contents with the same member names, sizes and dates', async () => {
+    const file = new File(['abc'], 'IM0001', { lastModified: 0 })
+    const checksums = new Map([[file, 123]])
+    const plan = await hospitalDelivery('unit', 'user', [file], checksums)
+    expect(await hospitalDelivery('unit', 'user', [file], checksums)).toEqual(plan)
+    expect((await hospitalDelivery('unit', 'user', [file], new Map([[file, 456]]))).id).not.toBe(plan.id)
+  })
 })
