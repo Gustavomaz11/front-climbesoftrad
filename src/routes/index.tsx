@@ -7,10 +7,15 @@ import { AuthenticationProvider } from '@/project/features/auth/AuthenticationPr
 import { useAuthentication } from '@/project/features/auth/auth-context'
 import { ProtectedRoute } from '@/project/features/auth/ProtectedRoute'
 import { WorkspaceContextBar } from '@/project/features/companies/WorkspaceContextBar'
+import { routerLoginDestination } from '@/project/features/hospital-units/router-login-destination'
 
 const Loading = () => <p role="status" className="p-8 text-sm text-muted-foreground">Carregando…</p>
 const Root = () => <AuthenticationProvider><Suspense fallback={<Loading />}><Outlet /></Suspense></AuthenticationProvider>
-const Login = () => useAuthentication().status === 'authenticated' ? <Navigate to="/dashboard" replace /> : <LoginPage />
+const Login = () => {
+  const { status } = useAuthentication()
+  const location = useLocation()
+  return status === 'authenticated' ? <Navigate to={routerLoginDestination(location.state)} replace /> : <LoginPage />
+}
 const Protected = () => <ProtectedRoute><Outlet /></ProtectedRoute>
 const Documents = () => <><div className="portal-chrome"><WorkspaceContextBar /></div><Outlet /></>
 const reportRoutes: RouteObject[] = [
@@ -31,6 +36,7 @@ const documentRoutes: RouteObject[] = [
 ]
 const versionRoutes:RouteObject[]=[{path:'/report-history/:versionId',lazy:async()=>({Component:(await import('@/project/features/reports/ReportVersionPage')).ReportVersionPage})}]
 const managementRoutes: RouteObject[] = [
+  { path:'/router/unidades/:unitId', lazy:async()=>({ Component:(await import('@/portal/ManagementHome')).ManagementHome }) },
   {path:'/settings/report-reviews',lazy:async()=>({Component:(await import('@/project/features/reports/ReportReviewsManagementPage')).ReportReviewsManagementPage})},
   { path:'/dashboard', lazy:async()=>({ Component:(await import('@/portal/ManagementHome')).ManagementHome }) },
   ...(['physicians','units'] as const).flatMap(kind=>[

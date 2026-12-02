@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
-import { NativeSelect } from '@/components/ui/native-select'
+import { useEffect, useRef, useState } from 'react'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
-import { getRouterInstallerAvailability } from '../hospital-units-api'
+import { downloadRouterAssistant, getRouterInstallerAvailability, issueRouterSetupCode } from '../hospital-units-api'
 import type { HospitalUnit } from '../hospital-unit.types'
 import { useRouterInstallerDownload } from '../useRouterInstallerDownload'
 
@@ -13,26 +12,62 @@ type Status = 'checking' | 'ready' | 'unavailable' | 'error'
 interface Props {
   units: Unit[]
   justCreated?: boolean
+  completeUnitId?: string
   onClose: () => void
 }
 
-export function RouterInstallerModal({ units, justCreated, onClose }: Props) {
-  const [choice, setChoice] = useState('')
-  const unit = units.length === 1 ? units[0] : units.find(item => item.id === choice)
+export function RouterInstallerModal({ units, justCreated, completeUnitId, onClose }: Props) {
+  const selected = units.find(unit => unit.id === completeUnitId)
   return (
     <Modal open title={justCreated ? 'Unidade cadastrada' : 'Router de exames'} onClose={onClose}>
-      {units.length > 1 && (
-        <label className="mb-4 block text-sm font-medium">Unidade do hospital
-          <NativeSelect className="mt-2" value={unit?.id ?? ''} onChange={event => setChoice(event.target.value)}>
-            <option value="">Selecione a unidade</option>
-            {units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </NativeSelect>
-        </label>
-      )}
-      {units.length === 0 && <Alert variant="warning">Seu usuário precisa de um vínculo com uma unidade ativa para baixar o Router.</Alert>}
-      {unit && <InstallerForUnit key={unit.id} unit={unit} />}
+      {completeUnitId
+        ? selected ? <InstallerForUnit key={selected.id} unit={selected} /> : <Alert variant="warning">A unidade escolhida no Windows está inativa ou fora do seu acesso na Gestão.</Alert>
+        : units.length > 0 ? <SetupAssistant /> : <Alert variant="warning">Seu usuário precisa de um vínculo com uma unidade ativa para configurar o Router.</Alert>}
     </Modal>
   )
+}
+
+function SetupAssistant() {
+  const inflight = useRef<AbortController | null>(null)
+  const [working, setWorking] = useState<'download' | 'code' | null>(null)
+  const [authorization, setAuthorization] = useState<{ code: string; expiresAt: string } | null>(null)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => () => inflight.current?.abort(), [])
+
+  const perform = async (action: 'download' | 'code') => {
+    if (inflight.current) return
+    const request = new AbortController()
+    inflight.current = request
+    setWorking(action); setError(''); setMessage('')
+    try {
+      if (action === 'code') {
+        const result = await issueRouterSetupCode(request.signal)
+        if (!request.signal.aborted) setAuthorization(result)
+      } else {
+        await downloadRouterAssistant(request.signal)
+        if (!request.signal.aborted) setMessage('Download do assistente iniciado.')
+      }
+    } catch {
+      if (!request.signal.aborted) setError(action === 'code' ? 'Não foi possível gerar o código para suas unidades.' : 'Não foi possível baixar o assistente Windows.')
+    } finally {
+      inflight.current = null
+      if (!request.signal.aborted) setWorking(null)
+    }
+  }
+  return <div className="space-y-4 text-sm">
+    <p>Abra o assistente no computador do hospital. Com o código da Gestão, você escolhe a unidade e a pasta dos exames no Windows.</p>
+    <div className="flex flex-wrap gap-2">
+      <Button disabled={working !== null} loading={working === 'download'} onClick={() => void perform('download')}>Baixar assistente Windows</Button>
+      <Button variant="outline" disabled={working !== null} loading={working === 'code'} onClick={() => void perform('code')}>{authorization ? 'Gerar novo código' : 'Gerar código'}</Button>
+    </div>
+    {authorization && <div className="space-y-1"><label className="block" htmlFor="router-code">Código de configuração</label>
+      <input id="router-code" className="w-full rounded border bg-background p-2 font-mono" readOnly value={authorization.code} onFocus={event => event.target.select()} />
+      <p className="text-xs text-muted-foreground">Válido até {new Date(authorization.expiresAt).toLocaleString('pt-BR')}.</p></div>}
+    {message && <p role="status">{message}</p>}
+    {error && <Alert variant="error">{error}</Alert>}
+    <p className="text-muted-foreground">O assistente salva a escolha. O monitoramento começa após a instalação do Router da unidade.</p>
+  </div>
 }
 
 function InstallerForUnit({ unit }: { unit: Unit }) {

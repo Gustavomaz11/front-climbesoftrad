@@ -3,7 +3,8 @@ import { Check, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { routerLoginDestination } from '../../hospital-units/router-login-destination'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Checkbox } from '../../../components/ui/Checkbox'
@@ -32,6 +33,7 @@ const errorMessages = {
 export const LoginForm = () => {
   const { login } = useAuthentication()
   const navigate = useNavigate()
+  const location = useLocation()
   const [submitStatus, setSubmitStatus] = useState<SubmitStatus>('idle')
   const [generalError, setGeneralError] = useState<string | null>(null)
   const {
@@ -60,7 +62,7 @@ export const LoginForm = () => {
     try {
       await login({ email, password, remember: rememberAccess })
       setSubmitStatus('success')
-      navigate('/dashboard', { replace: true })
+      navigate(routerLoginDestination(location.state), { replace: true })
     } catch (error: unknown) {
       const message =
         error instanceof AuthenticationError
