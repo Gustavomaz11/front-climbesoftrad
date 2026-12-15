@@ -1,9 +1,9 @@
-import { ArrowRight, CheckCircle2, FolderInput, LoaderCircle } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Flag, FolderInput, LoaderCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { hospitalBirthDateLabel } from './hospital-patient-summary'
-import type { HospitalStudyRow } from './manual-hospital-studies'
+import { hasPendingPriorRequest, type HospitalStudyRow } from './manual-hospital-studies'
 
 const preparingLabels = {
   uploading: 'Preparando no hospital', validating: 'Validando arquivos',
@@ -16,8 +16,9 @@ interface Props {
   submitted: boolean
   onOpen: (id: string) => void
   onDismissFailure: (deliveryId: string) => void
+  onPriorRequest: (row: HospitalStudyRow) => void
 }
-export function HospitalIntakeTable({ rows, canSubmit, loading, submitted, onOpen, onDismissFailure }: Props) {
+export function HospitalIntakeTable({ rows, canSubmit, loading, submitted, onOpen, onDismissFailure, onPriorRequest }: Props) {
   return <>
     <Table className="min-w-[820px]">
       <TableHeader><TableRow className="bg-muted/70 hover:bg-muted/70">
@@ -50,6 +51,14 @@ export function HospitalIntakeTable({ rows, canSubmit, loading, submitted, onOpe
               {row.status === 'SUBMITTED' && <CheckCircle2 aria-hidden="true" className="size-3" />}
               {label}
             </Badge>
+            {row.priorExamRequest && <Button variant="outline" size="sm" aria-haspopup="dialog" onClick={() => onPriorRequest(row)}
+              className={hasPendingPriorRequest(row)
+                ? 'mt-1.5 flex h-auto gap-1.5 border-amber-500/50 bg-amber-500/10 py-1 text-xs text-amber-800 dark:text-amber-300'
+                : 'mt-1.5 flex h-auto gap-1.5 py-1 text-xs text-muted-foreground'}>
+              {hasPendingPriorRequest(row)
+                ? <><Flag aria-hidden="true" className="size-3.5" />Exames anteriores solicitados</>
+                : <><CheckCircle2 aria-hidden="true" className="size-3.5" />Exames anteriores enviados</>}
+            </Button>}
           </TableCell>
           <TableCell className="px-5 text-right">
             {row.failedDeliveryId ? <Button variant="ghost" className="h-8 text-xs" onClick={() => onDismissFailure(row.failedDeliveryId!)}>Dispensar aviso</Button> : receiving ? <span className="text-xs text-muted-foreground">

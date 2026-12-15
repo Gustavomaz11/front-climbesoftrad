@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuthentication } from '../features/auth/auth-context'
 import { getHospitalIntake, getManualDeliveryReceipt, listHospitalIntakes, type HospitalIntake } from './hospital-api'
-import { hospitalStudyRows, type ImportPhase, type ManualHospitalDelivery } from './manual-hospital-studies'
+import { hospitalStudyRows, needsHospitalReview, type ImportPhase, type ManualHospitalDelivery } from './manual-hospital-studies'
 
 export const useHospitalInbox = () => {
   const { user } = useAuthentication()
@@ -87,7 +87,7 @@ export const useHospitalInbox = () => {
       if (!pending.current.some(batch => batch.unitId === intake.unitId && batch.studies.some(study => study.studyUid === intake.studyUid))) setSelected(intake)
     } catch { setError('Não foi possível abrir a conferência. Aguarde o recebimento completo e atualize a lista.') }
   }
-  const visible = rows.filter(row => (tab === 'SUBMITTED' ? row.status === 'SUBMITTED' : row.status !== 'SUBMITTED') &&
-    [row.fields.patientName, row.fields.accessionNumber, row.studyUid].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
+  const visible = rows.filter(row => (tab === 'SUBMITTED' ? row.status === 'SUBMITTED' : needsHospitalReview(row)) &&
+    [row.fields.patientName, row.fields.studyDescription, row.fields.accessionNumber, row.studyUid].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
   return { user, rows, selected, setSelected, error, notice, setNotice, search, setSearch, tab, setTab, loading, canView, canSubmit, refresh, open, visible, startManual, markManual, discardManual }
 }

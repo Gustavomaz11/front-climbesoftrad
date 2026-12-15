@@ -21,6 +21,8 @@ import { CreateExamModal } from './components/CreateExamModal'
 import { ExamFilters } from './components/ExamFilters'
 import { ExamsTable } from './components/ExamsTable'
 import { SendReportModal } from '../reports/SendReportModal'
+import { RequestPriorExamsModal } from './components/RequestPriorExamsModal'
+import { downloadStudy, studyDownloadError } from '../dicom/download-study'
 
 interface ExamsDashboardProps {
   user: AuthenticatedUser
@@ -44,9 +46,10 @@ export const ExamsDashboard = ({ user, personal = false }: ExamsDashboardProps) 
   const [reloadVersion, setReloadVersion] = useState(0)
   const [notification, setNotification] = useState<string | null>(null)
   const [commentExam, setCommentExam] = useState<Exam | null>(null)
-  const [attachmentExam, setAttachmentExam] = useState<Exam | null>(null)
+  const [attachments, setAttachments] = useState<{ exam: Exam; section: 'documents' | 'prior' } | null>(null)
   const [workflowExam, setWorkflowExam] = useState<Exam | null>(null)
   const [deliveryExam, setDeliveryExam] = useState<Exam | null>(null)
+  const [priorExam, setPriorExam] = useState<Exam | null>(null)
   const { examDate, patientName, periodDays, workflowState, queue } = filters
 
   useEffect(() => {
@@ -108,16 +111,23 @@ export const ExamsDashboard = ({ user, personal = false }: ExamsDashboardProps) 
   }
 
   const handleExamAction = (action: string, exam: Exam) => {
-    if (action === 'Preparação e andamento') { setWorkflowExam(exam); return }
-    if(action==='Abrir no visualizador padrão') {
-      window.open(workspaceDocumentUrl(`/viewer/${exam.id}`,user.activeCompany!.id,exam.unitId),'_blank','noopener,noreferrer')
+    if (action === 'Baixar Exame') {
+      setNotification('Preparando o download do DICOM…')
+      void downloadStudy(exam.id).then(() => setNotification(null))
+        .catch(failure => setNotification(studyDownloadError(failure)))
       return
     }
-    if (action === 'Anexar arquivos' || action === 'Documentos do exame') {
-      setAttachmentExam(exam)
+    if (action === 'Consultar laudo anterior' || action === 'Consultar prescrição anterior') {
+      const kind = action === 'Consultar laudo anterior' ? 'reports' : 'prescriptions'
+      window.open(workspaceDocumentUrl(`/history/${exam.id}/${kind}`, user.activeCompany!.id, exam.unitId), '_blank', 'noopener,noreferrer')
+      return
+    }
+    if (action === 'Anexar arquivos' || action === 'Documentos do Exame' || action === 'Exames Anteriores') {
+      setAttachments({ exam, section: action === 'Exames Anteriores' ? 'prior' : 'documents' })
       return
     }
     if (action === 'Enviar laudo ao hospital') { setDeliveryExam(exam); return }
+    if (action === 'Solicitar Exames Anteriores') { setPriorExam(exam); return }
     if (action === 'Abrir laudário') {
       window.open(
         workspaceDocumentUrl(`/reports/${exam.id}`, user.activeCompany!.id, exam.unitId),
@@ -197,6 +207,10 @@ export const ExamsDashboard = ({ user, personal = false }: ExamsDashboardProps) 
       </div>
 
       {deliveryExam && <SendReportModal exam={deliveryExam} onClose={() => setDeliveryExam(null)} onDone={() => { setDeliveryExam(null); setNotification('Laudo enviado ao hospital de origem.'); setReloadVersion(value => value + 1) }} />}
+      {priorExam && <RequestPriorExamsModal key={priorExam.id} exam={priorExam} onClose={() => setPriorExam(null)} onDone={() => {
+        setPriorExam(null)
+        setNotification('Solicitação de exames anteriores enviada ao hospital.')
+      }} />}
       <CreateExamModal
         open={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
@@ -215,13 +229,14 @@ export const ExamsDashboard = ({ user, personal = false }: ExamsDashboardProps) 
         onCountChange={updateCommentCount}
       />
 
-      <ExamAttachmentsModal key={attachmentExam?.id ?? 'attachments-closed'} exam={attachmentExam} onClose={() => setAttachmentExam(null)} />
-      {workflowExam ? <ExamWorkflowModal key={workflowExam.id} exam={workflowExam} onClose={() => { setWorkflowExam(null); setReloadVersion(n => n + 1) }} onDocuments={() => { setAttachmentExam(workflowExam); setWorkflowExam(null); setReloadVersion(n => n + 1) }} /> : null}
+      {attachments && <ExamAttachmentsModal exam={attachments.exam} section={attachments.section}
+        readOnly={attachments.exam.isPriorExam} onClose={() => { setAttachments(null); setReloadVersion(n => n + 1) }} />}
+      {workflowExam ? <ExamWorkflowModal key={workflowExam.id} exam={workflowExam} onClose={() => { setWorkflowExam(null); setReloadVersion(n => n + 1) }} onDocuments={() => { setAttachments({ exam: workflowExam, section: 'documents' }); setWorkflowExam(null); setReloadVersion(n => n + 1) }} /> : null}
 
       {notification ? (
         <div
           role="status"
-          className="fixed right-4 bottom-4 z-[60] max-w-sm rounded-xl bg-popover px-4 py-3 text-sm font-semibold text-white shadow-xl"
+          className="fixed right-4 bottom-4 z-[60] max-w-sm rounded-xl border bg-popover px-4 py-3 text-sm font-semibold text-popover-foreground shadow-xl"
         >
           {notification}
         </div>

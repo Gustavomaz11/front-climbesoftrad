@@ -67,6 +67,10 @@ export interface Exam {
   reportFinalizedAt?: string | null
   reportSentAt?: string | null
   reportHasOrigin?: boolean
+  canRequestPriorExams?: boolean
+  documentCount?: number
+  priorExamCount?: number
+  isPriorExam?: boolean
   commentCount: number
   imageStatus?:'NO_IMAGES'|'RECEIVING'|'RECEIVED'
   imageSeriesCount?:number

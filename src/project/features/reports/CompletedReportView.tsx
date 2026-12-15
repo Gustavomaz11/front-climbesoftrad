@@ -16,12 +16,14 @@ export const CompletedReportView = ({
   canSend = false,
   onSent,
   onRevisionStarted,
+  readOnly = false,
 }: {
   document: CompletedReport
   onBack: () => void
   canSend?: boolean
   onSent?: (sentAt: string) => void
   onRevisionStarted?:()=>void
+  readOnly?: boolean
 }) => {
   const editor = useEditor(
     { extensions: reportEditorExtensions, content: document.content, editable: false },
@@ -54,14 +56,14 @@ export const CompletedReportView = ({
           ← Voltar
         </Button>
         <h1 className="font-bold">
-          {document.version>1?'Laudo reassinado':'Laudo assinado'}{document.sentAt?' · Enviado ao hospital':''}
+          {readOnly ? 'Laudo anterior · Somente consulta' : document.version>1?'Laudo reassinado':'Laudo assinado'}{document.sentAt?' · Enviado ao hospital':''}
         </h1>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={!signatureReady||printing.busy} onClick={() => void printing.print()} leftIcon={<Printer size={16} />}>
             Imprimir
           </Button>
           <Button variant="outline" title="Na janela de impressão, selecione Salvar como PDF" disabled={!signatureReady||printing.busy} onClick={()=>void printing.print('EXPORT_REQUESTED')}>Exportar PDF</Button>
-          {canSend && history?.isLatest && ['SIGNED','RESIGNED','REVALIDATED'].includes(history.workflowState) && !document.sentAt && document.originUnitName && (
+          {!readOnly && canSend && history?.isLatest && ['SIGNED','RESIGNED','REVALIDATED'].includes(history.workflowState) && !document.sentAt && document.originUnitName && (
             <Button onClick={() => setConfirm(true)} leftIcon={<Send size={16} />}>
               Enviar ao hospital
             </Button>
@@ -70,12 +72,12 @@ export const CompletedReportView = ({
       </header>
       {printing.error&&<p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">{printing.error}</p>}
       <p className="report-print-denied">Use os botões Imprimir ou Exportar PDF do sistema para registrar esta ação no histórico.</p>
-      <ReportLifecyclePanel document={document} onRevisionStarted={onRevisionStarted} onHistory={setHistory}/>
+      {!readOnly && <ReportLifecyclePanel document={document} onRevisionStarted={onRevisionStarted} onHistory={setHistory}/>}
       <div
         role="status"
         className="report-editor-chrome mx-auto max-w-[850px] px-4 py-4 text-sm text-brand-900"
       >
-        {document.sentAt
+        {readOnly ? null : document.sentAt
           ? `Disponibilizado ao hospital em ${new Date(document.sentAt).toLocaleString('pt-BR')}.`
           : document.originUnitName
             ? `Pronto para envio ao hospital ${document.originUnitName}.`

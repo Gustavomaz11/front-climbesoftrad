@@ -6,6 +6,7 @@ import { useAuthentication } from '../auth/auth-context'
 import { hasPermission } from '../auth/auth.types'
 import type { Exam } from '../exams/exam.types'
 import { workspaceDocumentUrl } from '../companies/company-request-context'
+import { StudyDownloadButton } from '../dicom/StudyDownloadButton'
 import { PreparationChecklist } from './PreparationChecklist'
 import { WorkflowFieldsForm } from './WorkflowFieldsForm'
 import { WorkflowIssuesPanel } from './WorkflowIssuesPanel'
@@ -17,11 +18,16 @@ export const ExamWorkflowModal = ({ exam, onClose, onDocuments }: { exam: Exam; 
   const [tab, setTab] = useState('PREPARATION'), [reason, setReason] = useState('')
   if (!user) return null
   const can = (permission: string) => hasPermission(user, permission)
-  const mutable = data && !data.exam.archivedAt && !['CANCELLED','SIGNED','RESIGNED','REVIEW','REVALIDATED'].includes(data.exam.workflowState)
+  const mutable = data && !data.exam.isPriorExam && !data.exam.archivedAt && !['CANCELLED','SIGNED','RESIGNED','REVIEW','REVALIDATED'].includes(data.exam.workflowState)
   return <Modal open title={`Preparação · ${exam.patientName}`} description={exam.studyDescription} size="lg" dismissible={!busy} onClose={onClose}>
     <div className="space-y-5">
       {error ? <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-      <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={refresh}>Atualizar</Button>{can('attachments.view') ? <Button variant="outline" disabled={busy} onClick={onDocuments}>Documentos / complementar</Button> : null}{can('exams.viewer.open') ? <Button variant="outline" onClick={() => window.open(workspaceDocumentUrl(`/images/${exam.id}`, user.activeCompany!.id, exam.unitId), '_blank', 'noopener,noreferrer')}>Conferir imagens</Button> : null}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" disabled={busy} onClick={refresh}>Atualizar</Button>
+        {can('attachments.view') && <Button variant="outline" disabled={busy} onClick={onDocuments}>Documentos / complementar</Button>}
+        {can('exams.view') && can('attachments.view') && (exam.imageInstanceCount ?? 1) > 0 && <StudyDownloadButton id={exam.id} />}
+        {can('exams.view') && can('dicom.import') && <Button variant="outline" onClick={() => window.open(workspaceDocumentUrl(`/images/${exam.id}`, user.activeCompany!.id, exam.unitId), '_blank', 'noopener,noreferrer')}>Recebimento de imagens</Button>}
+      </div>
       {!data ? <p>Carregando preparação…</p> : <>
         <div className="rounded-xl bg-muted p-3"><p className="font-bold">{workflowLabels[data.exam.workflowState]}{data.exam.archivedAt ? ' · Arquivado' : ''}</p><p className="mt-1 text-xs">{data.exam.preparedAt ? `Preparação completa: ${new Date(data.exam.preparedAt).toLocaleString('pt-BR')}` : 'Preparação opcional: não é necessária para iniciar o laudo.'}</p></div>
         <label className="block text-sm font-semibold">Motivo da ação / resolução<SurfaceTextarea className="mt-2 w-full rounded-xl border p-3 font-normal" rows={2} maxLength={500} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} placeholder="Justifique a conferência, alteração ou resolução" /></label>

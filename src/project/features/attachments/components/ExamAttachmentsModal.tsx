@@ -12,6 +12,7 @@ import {
 } from '../exam-attachments.types'
 import { AttachmentViewer } from './AttachmentViewer'
 import { downloadAttachment } from '../download-attachment'
+import { attachmentActionLabel, canPreviewAttachment, visibleAttachments } from '../attachment-presentation'
 import { ExamAttachmentUpload } from './ExamAttachmentUpload'
 import { UploadSessionsList } from '../../uploads/components/UploadSessionsList'
 
@@ -19,13 +20,16 @@ export const ExamAttachmentsModal = ({
   exam,
   onClose,
   readOnly = false,
+  section,
 }: {
   exam: { id: string; patientName: string; unitId: string } | null
   onClose: () => void
   readOnly?: boolean
+  section?: 'documents' | 'prior'
 }) => {
   const { user } = useAuthentication()
-  const workflow = useWorkflowStatus(exam?.id)
+  const [prior, setPrior] = useState(section === 'prior')
+  const workflow = useWorkflowStatus(readOnly || prior ? undefined : exam?.id)
   const [items, setItems] = useState<ExamAttachment[]>([])
   const [previous, setPrevious] = useState<ExamAttachment | null>(null)
   const [viewer, setViewer] = useState<AttachmentAccess | null>(null)
@@ -36,8 +40,10 @@ export const ExamAttachmentsModal = ({
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const canView = Boolean(user && hasPermission(user, 'attachments.view'))
-  const canUpload = !readOnly && workflow.mutable && Boolean(user && hasPermission(user, 'attachments.upload'))
-  const canRevalidate=Boolean(user&&hasPermission(user,'documents.validation.manage'))
+  const canUpload = !prior && !readOnly && workflow.mutable && Boolean(user && hasPermission(user, 'attachments.upload'))
+  const canRevalidate = !prior && !readOnly && !workflow.value?.isPriorExam && Boolean(user && hasPermission(user, 'documents.validation.manage'))
+  const visible = visibleAttachments(items, prior, versions)
+  const priorCount = items.filter(item => item.current && item.priorExamRequestId).length
   const examId = exam?.id
   useEffect(() => {
     if (!examId || !canView) return
@@ -65,8 +71,8 @@ export const ExamAttachmentsModal = ({
     setError('')
     try {
       const access = await openExamAttachment(examId, item.id)
-      if (item.category === 'HOSPITAL') downloadAttachment(access.url, item.name)
-      else setViewer(access)
+      if (canPreviewAttachment(access.contentType)) setViewer(access)
+      else downloadAttachment(access.url, item.name)
     } catch {
       setError(
         'Arquivo indisponível, sem autorização ou com integridade pendente. Atualize a lista e tente novamente.',
@@ -79,13 +85,17 @@ export const ExamAttachmentsModal = ({
     <>
       <Modal
         open={Boolean(exam)}
-        title="Documentos do exame"
+        title={prior ? 'Exames Anteriores' : 'Documentos do Exame'}
         description={exam?.patientName}
         size="lg"
         dismissible={!busy && !uploadBusy && !viewer}
         onClose={onClose}
       >
         <div className="space-y-4">
+          {!section && readOnly && (priorCount > 0 || prior) && <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant={prior ? 'outline' : 'primary'} onClick={() => setPrior(false)}>Documentos do Exame</Button>
+            <Button size="sm" variant={prior ? 'primary' : 'outline'} onClick={() => setPrior(true)}>Exames Anteriores ({priorCount})</Button>
+          </div>}
           {canUpload && examId && exam ? (
             <>
               <ExamAttachmentUpload
@@ -105,12 +115,12 @@ export const ExamAttachmentsModal = ({
             </>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold text-foreground">Arquivos anexados</h2>
+            <h2 className="font-bold text-foreground">{prior ? 'Arquivos enviados pelo hospital' : 'Arquivos anexados'}</h2>
             {canView ? (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setVersions(!versions)}>
+                {!prior && <Button size="sm" variant="ghost" onClick={() => setVersions(!versions)}>
                   {versions ? 'Mostrar vigentes' : 'Mostrar versões anteriores'}
-                </Button>
+                </Button>}
                 <Button
                   size="sm"
                   variant="outline"
@@ -138,20 +148,18 @@ export const ExamAttachmentsModal = ({
               A consulta de arquivos exige permissão de visualização de anexos.
             </p>
           ) : null}
-          {canView && !loading && !items.length ? (
-            <p className="text-sm text-muted-foreground">Nenhum documento anexado.</p>
+          {canView && !loading && !error && !visible.length ? (
+            <p className="text-sm text-muted-foreground">{prior ? 'O hospital ainda não enviou exames anteriores para este exame.' : 'Nenhum documento anexado.'}</p>
           ) : null}
           {canView
-            ? items
-                .filter((item) => versions || item.current)
+            ? visible
                 .map((item) => (
                   <article key={item.id} className="rounded-xl border border-border p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="break-all font-bold text-foreground">{item.name}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.category === 'HOSPITAL' ? 'Anexo do hospital' : attachmentCategoryLabels[item.category]} · Versão {item.version} ·{' '}
-                          {item.current ? 'Vigente' : 'Substituída'} ·{' '}
+                          {prior ? 'Exame anterior · Somente consulta' : <>{item.category === 'HOSPITAL' ? 'Anexo do hospital' : attachmentCategoryLabels[item.category]} · Versão {item.version} · {item.current ? 'Vigente' : 'Substituída'}</>} ·{' '}
                           {(item.sizeBytes / 1024).toFixed(1)} KB
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
@@ -165,10 +173,10 @@ export const ExamAttachmentsModal = ({
                         <Button
                           size="sm"
                           variant="outline"
-                  disabled={busy || uploadBusy || item.validationStatus!=='APPROVED'}
+                          disabled={busy || uploadBusy || item.validationStatus !== 'APPROVED'}
                           onClick={() => void open(item)}
                         >
-                          {item.category === 'HOSPITAL' ? 'Baixar' : 'Visualizar'}
+                          {attachmentActionLabel(item)}
                         </Button>
                 {canRevalidate&&item.validationStatus!=='APPROVED'?<Button size="sm" variant="outline" disabled={busy} onClick={()=>{if(!examId)return;setBusy(true);void revalidateExamAttachment(examId,item.id).then(()=>setReload(x=>x+1)).catch(()=>setError('Não foi possível revalidar o anexo.')).finally(()=>setBusy(false))}}>Revalidar arquivo</Button>:null}
                         {canUpload && item.current && item.category !== 'HOSPITAL' ? (

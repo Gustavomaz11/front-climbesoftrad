@@ -37,3 +37,8 @@ export const createExam = (payload: CreateExamPayload) =>
     { method: 'POST', body: JSON.stringify(payload) },
     { authenticated: true },
   )
+
+export const requestPriorExams = (examId: string, requestId: string, observation: string) =>
+  apiRequestJson<{ id: string }>(`/exams/${examId}/prior-exam-requests`, {
+    method: 'POST', body: JSON.stringify({ requestId, observation }),
+  }, { authenticated: true })

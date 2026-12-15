@@ -6,7 +6,9 @@ import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { ArrowLeft, Cloud, CloudAlert, LoaderCircle, Printer } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { StudyDownloadButton } from '../dicom/StudyDownloadButton'
+import { ExamAttachmentsModal } from '../attachments/components/ExamAttachmentsModal'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { useAuthentication } from '../auth/auth-context'
@@ -47,6 +49,7 @@ export const ReportEditorPage = () => {
   const { user, registerContextChangeGuard } = useAuthentication()
   const workflow = useWorkflowStatus(examId)
   const [completion, setCompletion] = useState<CompletedReport | null>(null)
+  const [showAttachments, setShowAttachments] = useState(false)
   const [loadedExamId, setLoadedExamId] = useState<string | null>(null)
   const [loadRevision,setLoadRevision]=useState(0)
   const [finalizing, setFinalizing] = useState(false), [confirmFinalize, setConfirmFinalize] = useState(false), [finishError, setFinishError] = useState('')
@@ -86,7 +89,7 @@ export const ReportEditorPage = () => {
     },
   })
 
-  const session=useReportSession({examId,clientId,enabled:Boolean(user?.role==='DOCTOR' && loadedExamId===examId && workflow.value?.workflowState==='IN_PROGRESS' && workflow.value?.reportingUserId===user.id && !completion),onHeld:setLeaseHeld,content:()=>lastContentRef.current})
+  const session=useReportSession({examId,clientId,enabled:Boolean(user?.role==='DOCTOR' && workflow.mutable && loadedExamId===examId && workflow.value?.workflowState==='IN_PROGRESS' && workflow.value?.reportingUserId===user.id && !completion),onHeld:setLeaseHeld,content:()=>lastContentRef.current})
 
   const queueSave = useCallback(
     (content: JSONContent, targetRevision: number) => {
@@ -254,6 +257,7 @@ export const ReportEditorPage = () => {
     return()=>{active=false}
   },[session.releaseReason,exitBusy,exitError,leave])
 
+  if (workflow.value?.isPriorExam) return <Navigate replace to={`/history/${examId}/reports${window.location.search}`} />
   if (!editor) return null
   if (completion) return <CompletedReportView document={completion} canSend={Boolean(user?.permissions.includes('reports.deliver'))}
     onBack={() => navigate('/dashboard')} onRevisionStarted={()=>window.location.reload()} onSent={sentAt => setCompletion(current => current ? { ...current, sentAt } : current)} />
@@ -288,6 +292,10 @@ export const ReportEditorPage = () => {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {examId && user && hasPermission(user, 'attachments.view') && <>
+            {hasPermission(user, 'exams.view') && <StudyDownloadButton id={examId} />}
+            <Button variant="outline" size="sm" disabled={!exam} onClick={() => setShowAttachments(true)}>Documentos do exame</Button>
+          </>}
           {user?.role === 'DOCTOR' && user.permissions.includes('reports.finalize') && <Button disabled={!canEdit || workflow.value?.workflowState !== 'IN_PROGRESS' || !exam} onClick={() => setConfirmFinalize(true)}>Finalizar laudo</Button>}
           <span
             className={`hidden items-center gap-2 text-xs font-semibold sm:flex ${status === 'error' ? 'text-red-300' : 'text-cyan-100/75'}`}
@@ -366,6 +374,7 @@ export const ReportEditorPage = () => {
         {exitError&&<p role="alert" className="text-destructive">{exitError}</p>}<div className="flex justify-end gap-3"><Button variant="outline" disabled={exitBusy} onClick={()=>setConfirmExit(false)}>Continuar laudando</Button><Button disabled={exitBusy} onClick={()=>void leave()}>{exitBusy?'Salvando…':'Salvar e sair'}</Button></div>
       </Modal>
       <SignReportModal open={confirmFinalize} busy={finalizing} error={finishError} patientName={exam?.patientName} onClose={() => { if (!finalizing) setConfirmFinalize(false) }} onSign={signatureId => void finish(signatureId)} />
+      {showAttachments && exam && <ExamAttachmentsModal exam={exam} readOnly onClose={() => setShowAttachments(false)} />}
     </main>
   )
 }

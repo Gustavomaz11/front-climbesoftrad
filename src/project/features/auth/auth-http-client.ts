@@ -2,6 +2,7 @@ import type { TokenResponse } from './auth.types'
 import { companyRequestContext, type ContextStamp } from '../companies/company-request-context'
 
 const apiBaseUrl = (import.meta.env.VITE_API_URL ?? '/api/v1').replace(/\/$/, '')
+export const apiUrl = (path: string) => apiBaseUrl + path
 const oauthClientId = import.meta.env.VITE_OAUTH_CLIENT_ID ?? 'crm-web'
 let accessToken: string | null = null
 let credentialGeneration = 0
@@ -44,7 +45,7 @@ const sendRequest = async (
   const untrack = stamp ? companyRequestContext.track(controller) : () => {}
   const signal = init.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal
   try {
-    const response = await fetch(`${apiBaseUrl}${path}`, {
+    const response = await fetch(apiUrl(path), {
       ...init,
       headers,
       signal,

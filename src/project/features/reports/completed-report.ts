@@ -25,9 +25,9 @@ export type HospitalResult = Omit<
   CompletedReport,
   'content' | 'presentation' | 'version' | 'digitallySigned'
 > & { originUnitId: string }
-export const getCompletedReport = async (examId: string) => {
+export const getCompletedReport = async (examId: string, historical = false) => {
   const result = await apiRequestJson<CompletedReport | { completion: null }>(
-    `/exams/${examId}/report/completion`,
+    `/exams/${examId}/report/completion${historical ? '?view=history' : ''}`,
     {},
     { authenticated: true },
   )

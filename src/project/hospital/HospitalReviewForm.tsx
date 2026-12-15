@@ -35,6 +35,8 @@ export const HospitalReviewForm = ({ intake, canSubmit, onClose, onDone }: {
     finally { setBusy(false) }
   }
   const submit = (event: FormEvent) => { event.preventDefault(); void save(true) }
+  const attachments = <HospitalReviewAttachments intakeId={intake.id} state={documents}
+    onChange={setDocuments} busy={busy} onBusy={setBusy} readOnly={readOnly} />
   const input = (key: string, label: string, type = 'text', required = false, maxLength = 120, metadataOnly = false) =>
     <label className="block text-sm font-semibold text-muted-foreground">{label}{required ? ' *' : ''}
       <SurfaceInput name={key} type={type} value={fields[key] ?? ''} onChange={event => update(key, event.target.value)}
@@ -50,7 +52,7 @@ export const HospitalReviewForm = ({ intake, canSubmit, onClose, onDone }: {
         <TabsTrigger value="attachments" disabled={busy}><Paperclip size={15} /> Anexos{documents.attachments.length > 0 && ` (${documents.attachments.length})`}</TabsTrigger>
       </TabsList>
       <TabsContent value="attachments">
-        <HospitalReviewAttachments intakeId={intake.id} state={documents} onChange={setDocuments} busy={busy} onBusy={setBusy} readOnly={readOnly} />
+        {attachments}
         <div className="mt-4 flex justify-end border-t pt-4"><Button variant="outline" disabled={busy} onClick={() => setTab('exam')}>Voltar aos dados do exame</Button></div>
       </TabsContent>
       <TabsContent value="exam">
@@ -101,9 +103,10 @@ export const HospitalReviewForm = ({ intake, canSubmit, onClose, onDone }: {
           {input('healthInsurance', 'Convênio', 'text', false, 100)}
         </fieldset>
         <div className="rounded-xl border border-border bg-muted p-3 text-sm text-muted-foreground">
-          <p className="font-semibold text-foreground">{intake.fileCount} arquivo(s) validado(s)</p>
+          <p className="font-semibold text-foreground">{intake.fileCount} {intake.fileCount === 1 ? 'arquivo DICOM validado' : 'arquivos DICOM validados'}</p>
           <p className="mt-1 break-all text-xs">UID DICOM do estudo: {intake.studyUid}</p>
         </div>
+        {attachments}
         {error && <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-5">
           <Button variant="ghost" onClick={onClose} disabled={busy}>Fechar</Button>

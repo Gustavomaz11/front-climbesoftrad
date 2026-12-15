@@ -10,10 +10,15 @@ export interface ManualHospitalDelivery {
   phase: ImportPhase
   receipt?: ManualDeliveryReceipt
 }
-export type HospitalStudyRow = Pick<HospitalIntake, 'id' | 'unitId' | 'studyUid' | 'fields' | 'fileCount' | 'status' | 'receipt'> & {
+export type HospitalStudyRow = Pick<HospitalIntake, 'id' | 'unitId' | 'studyUid' | 'fields' | 'fileCount' | 'status' | 'receipt' | 'priorExamRequest'> & {
   preparation?: ImportPhase | 'failed'
   failedDeliveryId?: string
 }
+
+export const hasPendingPriorRequest = (row: HospitalStudyRow) =>
+  Boolean(row.priorExamRequest && row.priorExamRequest.pendingCount !== 0)
+
+export const needsHospitalReview = (row: HospitalStudyRow) => row.status !== 'SUBMITTED' || hasPendingPriorRequest(row)
 
 const studyKey = (unitId: string, uid: string) => unitId + ':' + uid
 
@@ -37,6 +42,7 @@ export function hospitalStudyRows(saved: HospitalIntake[], deliveries: ManualHos
         failedDeliveryId: phase === 'failed' ? delivery.id : previous?.failedDeliveryId,
         status: 'RECEIVING',
         receipt: remote?.status === 'RECEIVING' ? remote.receipt : undefined,
+        priorExamRequest: remote?.priorExamRequest,
       })
     }
   }

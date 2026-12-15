@@ -4,6 +4,7 @@ import { useAuthentication } from '../../auth/auth-context'
 import { hasPermission } from '../../auth/auth.types'
 import { workspaceDocumentUrl } from '../../companies/company-request-context'
 import { Button } from '../../../components/ui/Button'
+import { StudyDownloadButton } from '../../dicom/StudyDownloadButton'
 import { examAvailability } from '../patients-api'
 import type { PatientExam, ExamAvailability } from '../patient.types'
 const availabilityLabels: Record<string, string> = {
@@ -14,18 +15,16 @@ const availabilityLabels: Record<string, string> = {
   SIGNED_VISUAL_AVAILABLE: 'Prescrição com identificação do médico disponível',
   UNAVAILABLE: 'Arquivo indisponível',
   NOT_INDEXED: 'Imagens ainda indisponíveis no histórico',
-  NOT_IMPLEMENTED: 'Publicação final ainda indisponível',
+  SIGNED_REPORT: 'Laudo assinado disponível',
 }
 export const PatientHistoryTable = ({
   items,
   onLink,
   currentExamId,
-  currentUnitId,
 }: {
   items: PatientExam[]
   onLink?: (exam: PatientExam) => void
   currentExamId?: string
-  currentUnitId?: string
 }) => {
   const { user } = useAuthentication()
   const [documentExam, setDocumentExam] = useState<PatientExam | null>(null)
@@ -43,7 +42,7 @@ export const PatientHistoryTable = ({
   const open = (exam: PatientExam, kind: 'reports' | 'prescriptions') => {
     if (user?.activeCompany)
       window.open(
-        workspaceDocumentUrl('/' + kind + '/' + exam.id, user.activeCompany.id, exam.unitId),
+        workspaceDocumentUrl(`/history/${exam.id}/${kind}`, user.activeCompany.id, exam.unitId),
         '_blank',
         'noopener,noreferrer',
       )
@@ -76,16 +75,18 @@ export const PatientHistoryTable = ({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {user&&hasPermission(user,'exams.viewer.open')?<Button variant="outline" size="sm" onClick={()=>window.open(workspaceDocumentUrl('/images/'+(currentExamId??exam.id),user.activeCompany!.id,currentUnitId??exam.unitId)+(currentExamId?'&previousExamId='+exam.id:''),'_blank','noopener,noreferrer')}>{currentExamId?'Comparar imagens':'Imagens do exame'}</Button>:null}
+              {user && hasPermission(user, 'exams.view') && hasPermission(user, 'attachments.view') && (
+                <StudyDownloadButton id={exam.id} label={currentExamId && currentExamId !== exam.id ? 'Baixar DICOM anterior' : 'Baixar DICOM'} />
+              )}
               {user && hasPermission(user, 'attachments.view') ? <Button variant="outline" size="sm" onClick={() => setDocumentExam(exam)}>Documentos do exame</Button> : null}
               {user && hasPermission(user, 'reports.view') ? (
                 <Button variant="outline" size="sm" onClick={() => open(exam, 'reports')}>
-                  Abrir laudário
+                  Consultar laudo
                 </Button>
               ) : null}
               {user && hasPermission(user, 'prescriptions.view') ? (
                 <Button variant="outline" size="sm" onClick={() => open(exam, 'prescriptions')}>
-                  Prescrição
+                  Consultar prescrição
                 </Button>
               ) : null}
               <Button variant="ghost" size="sm" onClick={() => void verify(exam)}>
@@ -103,7 +104,6 @@ export const PatientHistoryTable = ({
               <li>Laudo: {availabilityLabels[availability[exam.id].report]}</li>
               <li>Prescrição: {availabilityLabels[availability[exam.id].prescription]}</li>
               <li>{availabilityLabels[availability[exam.id].images]}</li>
-              <li>{availabilityLabels[availability[exam.id].publishedReport]}</li>
               <li>Anexos: {availabilityLabels[availability[exam.id].attachments]} ({availability[exam.id].attachmentCount})</li>
             </ul>
           ) : null}

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { hasPermission } from '../auth/auth.types'
 import { useStudyImages } from './use-study-images'
+import { StudyDownloadButton } from './StudyDownloadButton'
 export const StudyImagesPage = () => {
   const { examId } = useParams()
   const {
@@ -11,20 +12,18 @@ export const StudyImagesPage = () => {
     history,
     previous,
     setPrevious,
-    viewer,
     error,
     busy,
-    notice,
-    open,
-    download,
     finish,
     refresh,
-    retryArchive,
+    historical,
   } = useStudyImages(examId)
+  const canDownload = !!user && hasPermission(user, 'exams.view') && hasPermission(user, 'attachments.view')
+  const comparative = history.find(item => item.id === previous)
   return (
     <main className="flex min-h-screen flex-col bg-background">
       <header className="space-y-3 border-b bg-card p-4">
-        <h1 className="text-xl font-bold">Imagens e comparação</h1>
+        <h1 className="text-xl font-bold">Imagens DICOM</h1>
         <p className="text-sm">
           {images
             ? (
@@ -40,13 +39,12 @@ export const StudyImagesPage = () => {
         {images?.items.map((item) => (
           <p key={item.id} className="break-all text-xs">
             Estudo {item.studyUid} · {item.series} séries · {item.instances} instâncias ·{' '}
-            {item.archived} disponíveis no visualizador · Última entrada:{' '}
+            Última entrada:{' '}
             {new Date(item.lastReceivedAt).toLocaleString('pt-BR')}
           </p>
         ))}
         <div className="flex flex-wrap gap-2">
-          {user && hasPermission(user, 'exams.viewer.open') ? (
-            <>
+          {canDownload && history.length > 0 && (
               <label className="text-sm">
                 Comparativo
                 <SurfaceNativeSelect
@@ -63,26 +61,14 @@ export const StudyImagesPage = () => {
                   ))}
                 </SurfaceNativeSelect>
               </label>
-              <Button disabled={busy} onClick={() => void open()}>
-                Abrir visualizador
-              </Button>
-            </>
-          ) : null}
-          {user && hasPermission(user, 'attachments.view') ? (
-            <Button disabled={busy} variant="outline" onClick={() => void download()}>
-              Baixar estudo / visualizador externo
+          )}
+          {examId && canDownload && <StudyDownloadButton id={examId} label={comparative ? 'Baixar DICOM atual' : 'Baixar DICOM'} />}
+          {comparative && canDownload && <StudyDownloadButton key={comparative.id} id={comparative.id} label="Baixar DICOM anterior" />}
+          {!historical && user && hasPermission(user, 'dicom.import') && (
+            <Button disabled={busy} variant="ghost" onClick={() => void finish()}>
+              Confirmar término do recebimento
             </Button>
-          ) : null}
-          {user && hasPermission(user, 'dicom.import') ? (
-            <>
-              <Button disabled={busy} variant="ghost" onClick={() => void finish()}>
-                Confirmar término do recebimento
-              </Button>
-              <Button disabled={busy} variant="ghost" onClick={() => void retryArchive()}>
-                Retomar envio ao visualizador
-              </Button>
-            </>
-          ) : null}
+          )}
           <Button variant="ghost" onClick={refresh}>
             Atualizar
           </Button>
@@ -92,26 +78,10 @@ export const StudyImagesPage = () => {
             {error}
           </p>
         ) : null}
-        {notice ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {notice}
-          </p>
-        ) : null}
       </header>
-      {viewer ? (
-        <iframe
-          title="Visualizador de imagens DICOM"
-          src={viewer.url}
-          referrerPolicy="no-referrer"
-          className="min-h-[75vh] flex-1 border-0"
-          allow="fullscreen"
-        />
-      ) : (
-        <div className="p-8 text-sm text-muted-foreground">
-          Abra o visualizador para consultar os estudos autorizados. O laudário permanece na aba
-          original.
-        </div>
-      )}
+      <p className="p-4 text-sm text-muted-foreground">
+        {canDownload ? 'Extraia o ZIP e abra os arquivos em um visualizador DICOM local.' : 'Seu acesso não permite baixar as imagens deste exame.'}
+      </p>
     </main>
   )
 }

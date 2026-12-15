@@ -28,6 +28,7 @@ const reportRoutes: RouteObject[] = [
   { path:'/patients/:patientId', lazy:async()=>({ Component:(await import('@/project/features/patients/PatientDetailsPage')).PatientDetailsPage }) },
 ]
 const documentRoutes: RouteObject[] = [
+  { path:'/history/:examId/:kind', lazy:async()=>({ Component:(await import('@/project/features/patients/HistoricalDocumentPage')).HistoricalDocumentPage }) },
   { path:'/reports/:examId', lazy:async()=>({ Component:(await import('@/project/features/reports/ReportEditorPage')).ReportEditorPage }) },
   { path:'/prescriptions/:examId', lazy:async()=>({ Component:(await import('@/project/features/prescriptions/PrescriptionEditorPage')).PrescriptionEditorPage }) },
   { path:'/images/:examId', lazy:async()=>({ Component:(await import('@/project/features/dicom/StudyImagesPage')).StudyImagesPage }) },

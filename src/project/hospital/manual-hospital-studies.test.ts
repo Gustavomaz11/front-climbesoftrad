@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { HospitalIntake } from './hospital-api'
-import { hospitalStudyRows, type ManualHospitalDelivery } from './manual-hospital-studies'
+import { hospitalStudyRows, needsHospitalReview, type ManualHospitalDelivery } from './manual-hospital-studies'
 
 const study = { studyUid: '1.2.3.4', fileCount: 2, fields: { patientName: 'Paciente de teste' } }
 const batch: ManualHospitalDelivery = { id: 'lote-a', unitId: 'unidade-a', total: 2, phase: 'uploading', studies: [study] }
@@ -23,4 +23,14 @@ it('mostra a falha do lote mesmo que outra seleção do mesmo estudo esteja em v
   const failed = { ...batch, receipt: { expected: 2, validated: 0, failed: 1, intakeIds: [] } }
   expect(hospitalStudyRows([], [failed, { ...batch, id: 'lote-b', phase: 'validating' }])[0])
     .toMatchObject({ status: 'RECEIVING', preparation: 'failed', failedDeliveryId: failed.id })
+})
+
+it('mostra um exame enviado na fila de conferência quando o médico solicita exames anteriores', () => {
+  const request = { intakeId: saved.id, requestedAt: '2026-12-13T12:00:00Z', pendingCount: 1 }
+  const sent = { ...saved, priorExamRequest: request }
+  expect(hospitalStudyRows([saved], []).filter(needsHospitalReview)).toHaveLength(0)
+  expect(hospitalStudyRows([sent], []).filter(needsHospitalReview)).toEqual([sent])
+  const answered = { ...sent, priorExamRequest: { ...request, pendingCount: 0 } }
+  expect(hospitalStudyRows([answered], []).filter(needsHospitalReview)).toHaveLength(0)
+  expect(hospitalStudyRows([sent], [batch])[0]).toMatchObject({ status: 'RECEIVING', priorExamRequest: request })
 })

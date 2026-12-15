@@ -3,6 +3,7 @@ export const attachmentCategoryLabels = {
 } as const
 export type AttachmentCategory = keyof typeof attachmentCategoryLabels
 export interface ExamAttachment {
+  priorExamRequestId?: string | null
   id: string; category: AttachmentCategory | 'HOSPITAL'; version: number; replacesId: string | null
   current: boolean; validationStatus: string; reason: string | null; createdAt: string
   authorName: string; name: string; contentType: string; sizeBytes: number; sha256: string

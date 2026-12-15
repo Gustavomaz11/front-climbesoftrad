@@ -1,7 +1,8 @@
 import { apiRequestJson, HttpResponseError } from '../features/auth/auth-http-client'
 export type HospitalFields = Record<string, string | number | null>
-export interface HospitalAttachment { id: string; name: string; sizeBytes: number; sent: boolean }
+export interface HospitalAttachment { id: string; name: string; contentType?: string; sizeBytes: number; sent: boolean }
 export interface HospitalAttachmentState { version: number; attachments: HospitalAttachment[] }
+export interface PriorExamRequest { id: string; requestedAt: string; physicianName: string; observation: string; files: HospitalAttachment[] }
 
 export interface HospitalIntake {
   id: string
@@ -19,8 +20,17 @@ export interface HospitalIntake {
   destination: { companyId: string; companyName: string; recipientUnitId: string; unitName: string } | null
   files: Array<{ id: string; name: string; status: string; sizeBytes: number }>
   attachments?: HospitalAttachment[]
+  priorExamRequest?: { intakeId: string; requestedAt: string; pendingCount: number } | null
 }
+export const listPriorExamRequests = (intakeId: string) =>
+  apiRequestJson<PriorExamRequest[]>(`/hospital/intakes/${intakeId}/prior-exam-requests`, {}, { authenticated: true })
 export const hospitalAttachmentMaxBytes = 10 * 1024 * 1024
+export const sendPriorExamFile = (id: string, requestId: string, file: File) => {
+  const body = new FormData()
+  body.set('file', file, 'attachment')
+  body.set('name', file.name)
+  return apiRequestJson<HospitalAttachment>(`/hospital/intakes/${id}/prior-exam-requests/${requestId}/files`, { method: 'POST', body }, { authenticated: true })
+}
 export const addHospitalAttachment = (id: string, file: File, version: number) => {
   const body = new FormData()
   body.set('file', file, 'attachment')
@@ -31,14 +41,14 @@ export const addHospitalAttachment = (id: string, file: File, version: number) =
 export const removeHospitalAttachment = (id: string, fileId: string, version: number) =>
   apiRequestJson<HospitalAttachmentState>(`/hospital/intakes/${id}/attachments/${fileId}?expectedVersion=${version}`, { method: 'DELETE' }, { authenticated: true })
 export const openHospitalAttachment = (id: string, fileId: string) =>
-  apiRequestJson<{ url: string }>(`/hospital/intakes/${id}/attachments/${fileId}/access`, {}, { authenticated: true })
+  apiRequestJson<{ url: string; contentType: string }>(`/hospital/intakes/${id}/attachments/${fileId}/access`, {}, { authenticated: true })
 export const listHospitalIntakes = () => apiRequestJson<HospitalIntake[]>('/hospital/intakes', {}, { authenticated: true })
 export interface ManualDeliveryReceipt { expected: number; validated: number; failed: number; intakeIds: string[] }
 export const getManualDeliveryReceipt = (unitId: string, deliveryId: string) =>
   apiRequestJson<ManualDeliveryReceipt>(`/hospital/intakes/deliveries/${unitId}/${deliveryId}`, {}, { authenticated: true })
 export const getHospitalIntake = (id: string) => apiRequestJson<HospitalIntake>(`/hospital/intakes/${id}`, {}, { authenticated: true })
-export const getHospitalDicomViewer = (id: string, signal: AbortSignal) =>
-  apiRequestJson<{ url: string; expiresAt: string; instanceCount: number }>(`/hospital/intakes/${id}/images/viewer`, { method: 'POST', signal }, { authenticated: true })
+export const getHospitalStudyDownload = (id: string) =>
+  apiRequestJson<{ url: string; path?: string }>(`/hospital/intakes/${id}/images/download`, { method: 'POST' }, { authenticated: true })
 export const saveHospitalIntake = (intake: HospitalIntake, fields: HospitalFields, submit: boolean) =>
   apiRequestJson(`/hospital/intakes/${intake.id}${submit ? '/submit' : ''}`, {
     method: submit ? 'POST' : 'PATCH', body: JSON.stringify({ expectedVersion: intake.version, fields }),

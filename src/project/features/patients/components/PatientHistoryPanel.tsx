@@ -40,6 +40,7 @@ export const PatientHistoryPanel = ({ examId }: { examId: string }) => {
     }
   }, [open, visible, examId, reload])
   if (!visible) return null
+  const linkedExamIds = new Set(links.map(item => item.exam?.id))
   const link = async (id: string) => {
     setBusy(true)
     try {
@@ -106,6 +107,7 @@ export const PatientHistoryPanel = ({ examId }: { examId: string }) => {
               {links.some((item) => item.exam) ? (
                 <PatientHistoryTable
                   items={links.flatMap((item) => (item.exam ? [item.exam] : []))}
+                  currentExamId={examId}
                 />
               ) : null}
               {!links.length ? (
@@ -114,10 +116,9 @@ export const PatientHistoryPanel = ({ examId }: { examId: string }) => {
               <h2 className="font-bold text-foreground">Exames anteriores autorizados</h2>
               <PatientHistoryTable
                 items={history.items.filter(
-                  (item) => new Date(item.performedAt) < new Date(history.current.performedAt),
+                  (item) => !linkedExamIds.has(item.id) && new Date(item.performedAt) < new Date(history.current.performedAt),
                 )}
                 currentExamId={examId}
-                currentUnitId={history.current.unitId}
                 onLink={
                   user && hasPermission(user, 'comparatives.manage') && !busy
                     ? (item) => void link(item.id)

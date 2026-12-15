@@ -45,8 +45,8 @@ export const ResearchAiPage = () => {
     <main className="min-h-screen bg-background pb-12">
       <header className="border-b bg-card px-6 py-6">
         <div className="mx-auto max-w-7xl">
-          <Link to={`/viewer/${examId}`} className="text-sm text-brand-800">
-            ← Voltar ao DICOM
+          <Link to={`/images/${examId}`} className="text-sm text-brand-800">
+            ← Imagens do exame
           </Link>
           <p className="mt-5 text-xs font-bold uppercase tracking-widest text-brand-700">
             ClimbeSoftRad · Ambiente de pesquisa

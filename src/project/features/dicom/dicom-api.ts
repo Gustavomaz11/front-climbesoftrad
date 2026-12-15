@@ -70,17 +70,10 @@ export const resolveDicomReview = (
   })
 export const getExamImages = (id: string) =>
   apiRequestJson<ExamImages>(`/exams/${id}/images`, {}, { authenticated: true })
-export const retryExamArchive = (id: string) => post(`/exams/${id}/images/retry-archive`)
 export const completeExamImages = (id: string, reason: string) =>
   post(`/exams/${id}/images/complete`, { reason })
-export const getStudyViewer = (id: string, previousExamId?: string) =>
-  apiRequestJson<{ url: string; expiresAt: string }>(
-    `/exams/${id}/images/viewer`,
-    { method: 'POST', body: JSON.stringify({ previousExamId }) },
-    { authenticated: true },
-  )
 export const getStudyDownload = (id: string) =>
-  apiRequestJson<{ url: string }>(
+  apiRequestJson<{ url: string; path?: string }>(
     `/exams/${id}/images/download`,
     { method: 'POST' },
     { authenticated: true },

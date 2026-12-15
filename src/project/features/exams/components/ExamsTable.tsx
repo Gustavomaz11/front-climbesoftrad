@@ -108,6 +108,7 @@ export const ExamsTable = ({
                   <p className="truncate font-medium text-foreground" title={exam.studyDescription}>
                     {exam.studyDescription}
                   </p>
+                  {exam.isPriorExam && <p className="mt-1 text-xs font-semibold text-brand-700">Exame anterior · Somente consulta</p>}
                   <p className="mt-1 text-xs text-muted-foreground">
                     {exam.accessionNumber || exam.orderCode || 'Sem código informado'}
                   </p>
@@ -134,7 +135,7 @@ export const ExamsTable = ({
                 </SurfaceTableCell>
                 <SurfaceTableCell className="px-4 py-4">
                   <p className="mb-1 text-xs font-bold text-foreground">{exam.workflowState==='RECALLED' ? exam.recallPurpose==='COMPLEMENT'?'Reconvocar para Complementar':'Reconvocar para Corrigir' : workflowLabels[exam.workflowState] ?? 'A preparar'}{exam.archivedAt ? ' · Arquivado' : ''}</p>
-                  {exam.reportCompletionId && ['SIGNED','RESIGNED','REVALIDATED'].includes(exam.workflowState) ? <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{exam.reportSentAt ? 'Disponível no Hospital' : exam.reportHasOrigin ? 'Pronto para envio' : 'Sem hospital de origem vinculado'}</span> : exam.reportingUserName ? (
+                  {exam.isPriorExam ? null : exam.reportCompletionId && ['SIGNED','RESIGNED','REVALIDATED'].includes(exam.workflowState) ? <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{exam.reportSentAt ? 'Disponível no Hospital' : exam.reportHasOrigin ? 'Pronto para envio' : 'Sem hospital de origem vinculado'}</span> : exam.reportingUserName ? (
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-bold text-brand-700">
                       <span className="size-1.5 rounded-full bg-muted0" />
                       Responsável: {exam.reportingUserName}
@@ -147,14 +148,20 @@ export const ExamsTable = ({
                   )}
                 </SurfaceTableCell>
                 <SurfaceTableCell className="px-5 py-4">
-                  <ExamActionsMenu
-                    patientName={exam.patientName}
-                    commentCount={exam.commentCount}
-                    permissions={permissions}
-                    isAdmin={isAdmin}
-                    canSendReport={Boolean(exam.reportCompletionId && !exam.reportSentAt && exam.reportHasOrigin && !exam.archivedAt && ['SIGNED','RESIGNED','REVALIDATED'].includes(exam.workflowState))}
-                    onAction={(action) => onAction(action, exam)}
-                  />
+                    <ExamActionsMenu
+                      patientName={exam.patientName}
+                      commentCount={exam.commentCount}
+                      documentCount={exam.documentCount}
+                      priorExamCount={exam.priorExamCount}
+                      hasImages={(exam.imageInstanceCount ?? 1) > 0}
+                      permissions={permissions}
+                      isAdmin={isAdmin}
+                      isPriorExam={exam.isPriorExam}
+                      hasSignedReport={Boolean(exam.reportCompletionId)}
+                      canRequestPriorExams={exam.canRequestPriorExams}
+                      canSendReport={Boolean(exam.reportCompletionId && !exam.reportSentAt && exam.reportHasOrigin && !exam.archivedAt && ['SIGNED','RESIGNED','REVALIDATED'].includes(exam.workflowState))}
+                      onAction={(action) => onAction(action, exam)}
+                    />
                 </SurfaceTableCell>
               </SurfaceTableRow>
             ))}

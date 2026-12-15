@@ -4,14 +4,14 @@ export const workSteps: TutorialStep[] = [
   {
     id: 'release', phase: 'work', title: 'Conferir preparação (opcional)', owner: 'Recepção / técnico autorizado',
     summary: 'Etapa opcional para registrar a conferência. O médico pode iniciar o laudo diretamente, sem esta liberação.',
-    screen: 'Exames → ⋯ → Preparação e andamento → Checklist',
+    screen: 'Exames → Pendências da unidade → Acompanhar → Checklist',
     requirements: ['Regra de preparação cadastrada.', 'Classificação aprovada e tipo ativo compatível com a modalidade.', 'Conflitos de identidade resolvidos e solicitações abertas concluídas.', 'Documentos aprovados e imagens recebidas, quando exigidos pela regra.'],
     fields: [
       { name: 'Motivo da ação / resolução', fill: 'Campo no alto da janela. Descreva a conferência, por exemplo Pedido e imagens conferidos para preparação.' },
       { name: 'Itens do checklist', fill: 'Marque os requisitos efetivamente conferidos após consultar suas evidências.' },
       { name: 'Exceção autorizada', fill: 'Somente quando aplicável e permitido ao seu perfil, registre uma justificativa específica para o requisito dispensado.' },
     ],
-    instructions: ['Abra Preparação e andamento e clique em Atualizar.', 'Consulte Documentos / complementar e Conferir imagens. Resolva os avisos indicados.', 'Preencha o Motivo da ação / resolução e marque os itens conferidos.', 'Clique em Salvar conferência e aguarde o retorno.', 'Quando não houver bloqueios, clique em Liberar para laudo. O exame passa de A preparar para Pronto.'],
+    instructions: ['Em Pendências da unidade, clique em Acompanhar e depois em Atualizar.', 'Consulte Documentos / complementar e use Baixar DICOM para conferir as imagens localmente. Resolva os avisos indicados.', 'Preencha o Motivo da ação / resolução e marque os itens conferidos.', 'Clique em Salvar conferência e aguarde o retorno.', 'Quando não houver bloqueios, clique em Liberar para laudo. O exame passa de A preparar para Pronto.'],
     result: 'Exame Pronto, com responsável e instante da preparação registrados.',
     troubleshooting: ['Conclua a classificação canônica: revise o exame no Catálogo; cadastrar o tipo, sozinho, não basta.', 'Conclua a conferência da identidade: decida a correspondência em Pacientes → Conferência de vínculos.', 'Confira os requisitos: salve as marcações do checklist. As justificativas de exceção não resolvem identidade ou classificação.', 'Mudanças em documentos, imagens, dados relevantes ou regras podem exigir nova preparação.'],
     note: 'Uma exceção não cria imagens nem documentos. O uso desse recurso depende da permissão e da justificativa registrada.',
@@ -21,7 +21,7 @@ export const workSteps: TutorialStep[] = [
   {
     id: 'issues', phase: 'work', title: 'Tratar pendências e reconvocação', owner: 'Operação / médico',
     summary: 'Registre o que falta, quem acompanhará a correção e quais evidências resolvem a solicitação.',
-    screen: 'Exames → ⋯ → Preparação e andamento → Pendências / reconvocação',
+    screen: 'Exames → Pendências da unidade → Acompanhar → Pendências / reconvocação',
     requirements: ['Exame ativo.', 'Problema identificado e responsável pelo acompanhamento definido.'],
     fields: [
       { name: 'Solicitação, categoria e motivo', fill: 'Escolha pendência/devolução ou reconvocação; indique documento, imagens, identificação, classificação ou outro e descreva o problema.' },

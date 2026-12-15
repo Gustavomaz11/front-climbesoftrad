@@ -8,7 +8,7 @@ import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { ArrowLeft, BadgeCheck, Cloud, CloudAlert, LoaderCircle, Printer } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { useAuthentication } from '../auth/auth-context'
@@ -243,6 +243,7 @@ export const PrescriptionEditorPage = () => {
 
   if (!editor) return null
 
+  if (workflow.value?.isPriorExam) return <Navigate replace to={`/history/${examId}/prescriptions${window.location.search}`} />
   return (
     <main className="min-h-screen bg-muted">
       {examId ? <WorkflowEditorBanner id={examId} status={workflow.value} onChange={workflow.refresh} /> : null}
