@@ -1,8 +1,27 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { portalNavigation } from './portal-navigation'
 import type { AuthenticatedUser } from '@/project/features/auth/auth.types'
 
 const user = (permissions: string[], role: AuthenticatedUser['role'] = 'USER') => ({ role, permissions } as AuthenticatedUser)
+
+describe('Management navigation access', () => {
+  it('shows the current Gestão menu and keeps modalities subject to catalog access', async () => {
+    vi.stubEnv('VITE_PORTAL_KIND', 'configuracoes')
+    vi.resetModules()
+    try {
+      const { portalNavigation: management } = await import('./portal-navigation')
+      expect(management(user([], 'ADMIN')).map(item => item.label)).toEqual([
+        'Reavaliação de laudos', 'Visão geral', 'Médicos', 'Unidades e Routers',
+        'Modalidades', 'Usuários e vínculos', 'Cargos e permissões',
+      ])
+      expect(management(user(['exam.catalog.view'])).map(item => item.to)).toEqual(['/dashboard', '/settings/modalities'])
+      expect(management(user([])).map(item => item.to)).toEqual(['/dashboard'])
+    } finally {
+      vi.unstubAllEnvs()
+      vi.resetModules()
+    }
+  })
+})
 
 describe('Reporting navigation access', () => {
   it('shows only routes granted to the current user', () => {

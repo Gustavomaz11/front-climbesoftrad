@@ -1,4 +1,4 @@
-import { Activity, Building2, FileCheck2, FileInput, FileStack, FolderHeart, Home, Layers3, ListChecks, Network, Settings2, ShieldCheck, Stethoscope, UsersRound, Wallet, SlidersHorizontal, ScanLine } from 'lucide-react'
+import { Activity, Building2, FileCheck2, FileInput, FileStack, FolderHeart, Home, ListChecks, ScanLine, Settings2, ShieldCheck, Stethoscope, UsersRound } from 'lucide-react'
 import type { AuthenticatedUser } from '@/project/features/auth/auth.types'
 
 const management = [
@@ -7,14 +7,8 @@ const management = [
   { label: 'Médicos', to: '/settings/physicians/list', icon: Stethoscope, permissions: ['physicians.view'] },
   { label: 'Unidades e Routers', to: '/settings/units/list', icon: Building2, permissions: ['units.view'] },
   { label: 'Modalidades', to: '/settings/modalities', icon: ScanLine, permissions: ['exam.catalog.view'] },
-  { label: 'Catálogo de exames', to: '/settings/exam-catalog', icon: Layers3, permissions: ['exam.catalog.view'] },
   { label: 'Usuários e vínculos', to: '/settings/memberships', icon: UsersRound, permissions: ['users.view', 'users.create', 'memberships.manage'] },
   { label: 'Cargos e permissões', to: '/settings/access-control', icon: ShieldCheck, permissions: ['roles.view', 'users.view'] },
-  { label: 'Recepção de imagens', to: '/settings/dicom', icon: Network, permissions: ['dicom.import', 'dicom.sources.manage', 'dicom.review'] },
-  { label: 'Preparação', to: '/settings/preparation', icon: ListChecks, permissions: ['exams.preparation.manage'] },
-  { label: 'Protocolos de contraste', to: '/settings/contrast-protocols', icon: FileStack, permissions: ['contrast.protocols.view'] },
-  { label: 'Preços de exames', to: '/settings/exam-prices', icon: Wallet, permissions: ['exam.prices.view'] },
-  { label: 'Preferências', to: '/settings/preferences', icon: SlidersHorizontal, permissions: ['company.settings.view'] },
 ]
 const reporting = [
   { label: 'Visão geral', to: '/overview', icon: Home, permissions: ['exams.view'] },

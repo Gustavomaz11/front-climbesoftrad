@@ -12,15 +12,9 @@ import { portalNavigation } from './portal-navigation'
 const descriptions: Record<string, string> = {
   'Médicos': 'Consulte CRM e UF, confira especialidades e defina os hospitais de atendimento.',
   'Unidades e Routers': 'Cadastre hospitais pelo CNPJ, configure o identificador e acompanhe a conexão.',
-  'Modalidades': 'Pesquise as modalidades DICOM disponíveis e organize o catélogo.',
-  'Catélogo de exames': 'Padronize os tipos de exame e os vínculos com as descrições de origem.',
+  'Modalidades': 'Pesquise as modalidades DICOM disponíveis e organize o catálogo.',
   'Usuários e vínculos': 'Organize os acessos à central e as unidades autorizadas para cada usuário.',
   'Cargos e permissões': 'Defina as responsabilidades e permissões de cada perfil.',
-  'Recepção de imagens': 'Gerencie as fontes DICOM, importações e pendências de recebimento.',
-  'Preparação': 'Configure as regras de preparação conforme a rotina de cada hospital.',
-  'Protocolos de contraste': 'Gerencie os protocolos utilizados nas prescrições.',
-  'Preços de exames': 'Organize as tabelas de preços e os exames associados.',
-  'Preferências': 'Personalize as informações e a apresentação dos documentos.',
 }
 export const ManagementHome = () => {
   const { user } = useAuthentication()
