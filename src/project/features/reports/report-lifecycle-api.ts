@@ -16,4 +16,5 @@ export const authorizeReportRevision=(examId:string,completionId:string,physicia
 export const reviseReport=(examId:string,completionId:string,expectedVersion:number,reason:string)=>post(`/exams/${examId}/report/revise`,{completionId,expectedVersion,reason})
 export const revalidateReport=(examId:string,completionId:string,expectedVersion:number,reason:string)=>post(`/exams/${examId}/report/revalidate`,{completionId,expectedVersion,reason})
 export const forceReleaseReport=(examId:string,reason:string)=>post(`/exams/${examId}/report/session/force-release`,{reason})
-export const recordReportActivity=(id:string,activity:'PRINT_REQUESTED'|'EXPORT_REQUESTED')=>post(`/report-versions/${id}/activity`,{activity})
+export const recordReportActivity = (id: string, activity: 'PRINT_REQUESTED' | 'EXPORT_REQUESTED', documentKind?: 'PRESCRIPTION') =>
+  post(`/report-versions/${id}/activity`, { activity, documentKind })

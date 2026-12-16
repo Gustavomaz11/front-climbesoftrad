@@ -1,22 +1,21 @@
-import { BadgeCheck } from 'lucide-react'
+import { DocumentSignatureBlock } from '../../physicians/components/DocumentSignatureBlock'
 import type { PrescriptionSignature } from '../prescription.types'
 
 export const PrescriptionSignatureBlock = ({
   signature,
   signatureText,
+  onImageReady,
 }: {
   signature: PrescriptionSignature
   signatureText?: string
+  onImageReady?: (id: string | null) => void
 }) => (
-  <div className="mt-16 flex justify-center border-t border-border pt-8 text-center">
-    <div>
-      <BadgeCheck size={24} className="mx-auto text-brand-700 print:hidden" aria-hidden="true" />
-      <p className="mt-2 font-bold text-foreground">{signature.name}</p>
-      {signatureText ? (
-        <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{signatureText}</p>
-      ) : null}
-      <p className="mt-1 text-sm text-muted-foreground">{signature.specialty}</p>
-      <p className="mt-1 text-sm font-semibold text-muted-foreground">{signature.crm}</p>
-    </div>
-  </div>
+  <DocumentSignatureBlock name={signature.name} crm={signature.crm} image={signature.image} onImageReady={onImageReady}>
+    <p className="mt-1 text-muted-foreground">{signature.specialty}</p>
+    {signatureText && <p className="mt-2 whitespace-pre-line text-muted-foreground">{signatureText}</p>}
+    <p className="mt-2 text-xs text-muted-foreground">
+      Assinada em {new Date(signature.signedAt).toLocaleString('pt-BR')}
+      {!signature.image && ' · Registro anterior sem imagem'}
+    </p>
+  </DocumentSignatureBlock>
 )

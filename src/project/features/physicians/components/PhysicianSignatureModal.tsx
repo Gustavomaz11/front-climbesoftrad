@@ -24,7 +24,7 @@ const SignatureForm = ({ required = true, onDone, onClose }: SignatureModalProps
     catch (failure) { setError(signatureError(failure)) }
     finally { setBusy(false) }
   }
-  return <Modal open title="Cadastre sua assinatura" description={required ? 'Para continuar, importe a imagem da sua assinatura. Você confirmará sua aplicação ao assinar cada laudo.' : 'A nova assinatura será usada nos próximos laudos. Os documentos já finalizados preservam a imagem anterior.'} dismissible={!required && !busy} onClose={onClose}>
+  return <Modal open title="Cadastre sua assinatura" description={required ? 'Para continuar, importe a imagem da sua assinatura. Você confirmará a imagem ao assinar cada laudo ou prescrição.' : 'A nova assinatura será usada nos próximos laudos e prescrições. Os documentos já assinados preservam a imagem anterior.'} dismissible={!required && !busy} onClose={onClose}>
     <label className="block text-sm font-semibold text-muted-foreground">Imagem da assinatura<input className="mt-2 block w-full text-sm" aria-label="Imagem da assinatura" type="file" accept="image/png,image/jpeg" disabled={busy} onChange={event => {
       const selected = event.target.files?.[0] ?? null
       if (objectUrl.current) { URL.revokeObjectURL(objectUrl.current); objectUrl.current = '' }

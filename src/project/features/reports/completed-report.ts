@@ -3,6 +3,8 @@ import type { DocumentPresentation } from '../companies/company.types'
 import type { ReportExamSummary } from './report.types'
 import { apiRequestJson, HttpResponseError } from '../auth/auth-http-client'
 import type { PhysicianSignatureImage } from '../physicians/physician-signature-api'
+import type { AttachmentAccess, ExamAttachment } from '../attachments/exam-attachments.types'
+import type { ExamPrescription } from '../prescriptions/prescription.types'
 
 export interface CompletedReport {
   signature?: PhysicianSignatureImage
@@ -21,10 +23,20 @@ export interface CompletedReport {
   previousVersionId?:string|null
   revisionReason?:string|null
 }
-export type HospitalResult = Omit<
+export interface DeliverySummary {
+  attachmentCount: number
+  hasPrescription: boolean
+}
+export type DeliveryPreview = DeliverySummary & { unsignedPrescription: boolean }
+export type HospitalResult = DeliverySummary & Omit<
   CompletedReport,
   'content' | 'presentation' | 'version' | 'digitallySigned'
 > & { originUnitId: string }
+export type HospitalResultAttachment = Pick<ExamAttachment, 'id' | 'name' | 'contentType' | 'sizeBytes' | 'category'>
+export type HospitalResultDocument = CompletedReport & {
+  prescription?: ExamPrescription | null
+  attachments?: HospitalResultAttachment[]
+}
 export const getCompletedReport = async (examId: string, historical = false) => {
   const result = await apiRequestJson<CompletedReport | { completion: null }>(
     `/exams/${examId}/report/completion${historical ? '?view=history' : ''}`,
@@ -39,6 +51,8 @@ export const finalizeReport = (examId: string, expectedVersion: number, contentH
     { method: 'POST', body: JSON.stringify({ expectedVersion, contentHash, signatureId,clientId }) },
     { authenticated: true },
   )
+export const getDeliveryPreview = (examId: string) =>
+  apiRequestJson<DeliveryPreview>(`/exams/${examId}/report/delivery-preview`, {}, { authenticated: true })
 export const sendReport = (examId: string, completionId: string) =>
   apiRequestJson<{ id: string; sentAt: string }>(
     `/exams/${examId}/report/send`,
@@ -48,7 +62,9 @@ export const sendReport = (examId: string, completionId: string) =>
 export const listHospitalResults = () =>
   apiRequestJson<HospitalResult[]>('/hospital/results', {}, { authenticated: true })
 export const getHospitalResult = (id: string) =>
-  apiRequestJson<CompletedReport>(`/hospital/results/${id}`, {}, { authenticated: true })
+  apiRequestJson<HospitalResultDocument>(`/hospital/results/${id}`, {}, { authenticated: true })
+export const getHospitalResultAttachment = (id: string, attachmentId: string) =>
+  apiRequestJson<AttachmentAccess>(`/hospital/results/${id}/attachments/${attachmentId}/access`, {}, { authenticated: true })
 export const reportCompletionError = (error: unknown) =>
   error instanceof HttpResponseError && error.status === 409
     ? 'O exame, o rascunho ou a assinatura foi atualizado, ou ainda não está pronto. Atualize a página e confira a versão e a assinatura antes de continuar.'

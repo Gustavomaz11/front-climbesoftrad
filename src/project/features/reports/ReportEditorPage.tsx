@@ -29,7 +29,7 @@ import { apiRequestJson } from '../auth/auth-http-client'
 import type { WorkflowStatus } from '../exam-workflow/use-workflow-status'
 import { CompletedReportView } from './CompletedReportView'
 import { getCompletedReport, finalizeReport, reportCompletionError, type CompletedReport } from './completed-report'
-import { SignReportModal } from './SignReportModal'
+import { DocumentSignatureModal } from '../physicians/components/DocumentSignatureModal'
 
 type SaveStatus = 'loading' | 'pending' | 'saving' | 'saved' | 'error'
 
@@ -373,7 +373,7 @@ export const ReportEditorPage = () => {
       <Modal open={confirmExit} title="Salvar e sair do laudário" description="O conteúdo será mantido como Digitado, no seu nome." onClose={()=>{if(!exitBusy)setConfirmExit(false)}} dismissible={!exitBusy}>
         {exitError&&<p role="alert" className="text-destructive">{exitError}</p>}<div className="flex justify-end gap-3"><Button variant="outline" disabled={exitBusy} onClick={()=>setConfirmExit(false)}>Continuar laudando</Button><Button disabled={exitBusy} onClick={()=>void leave()}>{exitBusy?'Salvando…':'Salvar e sair'}</Button></div>
       </Modal>
-      <SignReportModal open={confirmFinalize} busy={finalizing} error={finishError} patientName={exam?.patientName} onClose={() => { if (!finalizing) setConfirmFinalize(false) }} onSign={signatureId => void finish(signatureId)} />
+      <DocumentSignatureModal kind="report" open={confirmFinalize} busy={finalizing} error={finishError} patientName={exam?.patientName} onClose={() => { if (!finalizing) setConfirmFinalize(false) }} onSign={signatureId => void finish(signatureId)} />
       {showAttachments && exam && <ExamAttachmentsModal exam={exam} readOnly onClose={() => setShowAttachments(false)} />}
     </main>
   )

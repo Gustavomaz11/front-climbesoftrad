@@ -2,9 +2,10 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import { useState } from 'react'
 import { Printer, Send } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
-import { Modal } from '../../components/ui/Modal'
+import { SendReportModal } from './SendReportModal'
+import { DocumentSignatureBlock } from '../physicians/components/DocumentSignatureBlock'
 import { reportEditorExtensions } from './report-editor.extensions'
-import { reportCompletionError, sendReport, type CompletedReport } from './completed-report'
+import type { CompletedReport } from './completed-report'
 import './report-editor.css'
 import {ReportLifecyclePanel} from './ReportLifecyclePanel'
 import {useAuditedReportPrint} from './use-audited-report-print'
@@ -29,26 +30,11 @@ export const CompletedReportView = ({
     { extensions: reportEditorExtensions, content: document.content, editable: false },
     [document.id],
   )
-  const [confirm, setConfirm] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState('')
+  const [confirm, setConfirm] = useState(false)
   const [loadedSignatureId,setLoadedSignatureId]=useState<string|null>(null)
-  const signatureReady=!document.signature || loadedSignatureId===document.id
+  const signatureReady=!document.signature || loadedSignatureId===document.signature.id
   const [history,setHistory]=useState<ReportHistory|null>(null)
   const printing=useAuditedReportPrint(document.id,signatureReady)
-  const send = async () => {
-    setBusy(true)
-    setError('')
-    try {
-      const result = await sendReport(document.examId, document.id)
-      onSent?.(result.sentAt)
-      setConfirm(false)
-    } catch (failure) {
-      setError(reportCompletionError(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
   return (
     <main className="completed-report-page min-h-screen bg-background pb-10">
       <header className="report-editor-chrome flex flex-wrap items-center justify-between gap-3 bg-card px-6 py-4 text-white">
@@ -100,47 +86,31 @@ export const CompletedReportView = ({
           <p>Exame: {new Date(document.exam.performedAt).toLocaleString('pt-BR')}</p>
         </div>
         <EditorContent editor={editor} />
-        <div className="report-physician-signature text-sm">
-          {document.signature && <img src={document.signature.dataUrl} alt={`Assinatura de ${document.physician.name}`} onLoad={() => setLoadedSignatureId(document.id)} onError={() => { setLoadedSignatureId(null); setError('Não foi possível carregar a assinatura para impressão. Atualize a página.') }} />}
-          <p className="mt-2 font-bold">CRM {document.physician.crm}</p>
-          <p className="mt-1">{document.physician.name}</p>
+        <DocumentSignatureBlock name={document.physician.name} crm={document.physician.crm}
+          image={document.signature} onImageReady={setLoadedSignatureId}>
           <p className="mt-2 text-xs text-muted-foreground">
             Finalizado em {new Date(document.finalizedAt).toLocaleString('pt-BR')} · Versão{' '}
             {document.version}
           </p>
-        </div>
-        {error && <p role="alert" className="report-editor-chrome mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+        </DocumentSignatureBlock>
         <p className="mt-8 whitespace-pre-line text-center text-xs text-muted-foreground">
           {document.presentation.footerText}
         </p>
       </article>
-      <Modal
-        open={confirm}
-        title="Enviar laudo ao hospital"
-        description={`O laudo de ${document.exam.patientName} ficará disponível para ${document.originUnitName}.`}
-        onClose={() => {
-          if (!busy) setConfirm(false)
-        }}
-        dismissible={!busy}
-      >
-        <p className="mt-4 text-sm text-muted-foreground">
-          Será enviada a versão finalizada por {document.physician.name}, CRM{' '}
-          {document.physician.crm}.
-        </p>
-        {error && (
-          <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
-            {error}
-          </p>
-        )}
-        <div className="mt-6 flex justify-end gap-3">
-          <Button variant="outline" disabled={busy} onClick={() => setConfirm(false)}>
-            Cancelar
-          </Button>
-          <Button disabled={busy} onClick={() => void send()}>
-            {busy ? 'Enviando…' : 'Confirmar envio'}
-          </Button>
-        </div>
-      </Modal>
+      {confirm && (
+        <SendReportModal
+          exam={{
+            id: document.examId,
+            patientName: document.exam.patientName,
+            studyDescription: document.exam.studyDescription,
+            reportCompletionId: document.id,
+          }}
+          destination={document.originUnitName}
+          physician={document.physician}
+          onClose={() => setConfirm(false)}
+          onDone={sentAt => { onSent?.(sentAt); setConfirm(false) }}
+        />
+      )}
     </main>
   )
 }

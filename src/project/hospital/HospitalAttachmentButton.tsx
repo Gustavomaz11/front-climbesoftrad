@@ -4,10 +4,13 @@ import { Button } from '../components/ui/Button'
 import { attachmentActionLabel, canPreviewAttachment } from '../features/attachments/attachment-presentation'
 import { AttachmentViewer } from '../features/attachments/components/AttachmentViewer'
 import { downloadAttachment } from '../features/attachments/download-attachment'
+import { getHospitalResultAttachment } from '../features/reports/completed-report'
 import { openHospitalAttachment, type HospitalAttachment } from './hospital-api'
 
-export function HospitalAttachmentButton({ intakeId, file, busy, onBusy, onError }: {
-  intakeId: string; file: HospitalAttachment; busy: boolean
+type AttachmentSource = { intakeId: string; resultId?: never } | { resultId: string; intakeId?: never }
+
+export function HospitalAttachmentButton({ intakeId, resultId, file, busy, onBusy, onError }: AttachmentSource & {
+  file: Omit<HospitalAttachment, 'sent'>; busy: boolean
   onBusy: (busy: boolean) => void; onError: (message: string) => void
 }) {
   const [preview, setPreview] = useState<{ url: string; contentType: string } | null>(null)
@@ -16,7 +19,9 @@ export function HospitalAttachmentButton({ intakeId, file, busy, onBusy, onError
     if (busy) return
     onBusy(true)
     try {
-      const access = await openHospitalAttachment(intakeId, file.id)
+      const access = resultId !== undefined
+        ? await getHospitalResultAttachment(resultId, file.id)
+        : await openHospitalAttachment(intakeId, file.id)
       if (canPreviewAttachment(access.contentType)) setPreview(access)
       else downloadAttachment(access.url, file.name)
     } catch {

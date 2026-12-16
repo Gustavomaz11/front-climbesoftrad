@@ -1,24 +1,10 @@
-import { EditorContent, useEditor } from '@tiptap/react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getExamPrescription } from '../prescriptions/prescription-api'
 import type { ExamPrescription } from '../prescriptions/prescription.types'
-import { PrescriptionSignatureBlock } from '../prescriptions/components/PrescriptionSignatureBlock'
+import { ReadOnlyPrescription } from '../prescriptions/ReadOnlyPrescription'
 import { CompletedReportView } from '../reports/CompletedReportView'
 import { getCompletedReport, type CompletedReport } from '../reports/completed-report'
-import { reportEditorExtensions } from '../reports/report-editor.extensions'
-
-function HistoricalPrescription({ value }: { value: ExamPrescription }) {
-  const editor = useEditor({ extensions: reportEditorExtensions, content: value.content, editable: false }, [value])
-  return <article className="report-document mx-auto max-w-3xl space-y-4 rounded border bg-card p-6">
-    <h2 className="text-xl font-bold">Prescrição anterior · Somente consulta</h2>
-    <p>{value.exam.patientName} · {value.exam.studyDescription} · {new Date(value.exam.performedAt).toLocaleDateString('pt-BR')}</p>
-    {value.presentation.headerText && <p className="whitespace-pre-line">{value.presentation.headerText}</p>}
-    <EditorContent editor={editor} />
-    {value.signature ? <PrescriptionSignatureBlock signature={value.signature} signatureText={value.presentation.signatureText} /> : <p className="text-sm text-muted-foreground">Prescrição sem assinatura.</p>}
-    {value.presentation.footerText && <p className="whitespace-pre-line text-sm">{value.presentation.footerText}</p>}
-  </article>
-}
 
 export function HistoricalDocumentPage() {
   const { examId = '', kind } = useParams()
@@ -46,6 +32,6 @@ function HistoricalDocument({ examId, kind }: { examId: string; kind?: string })
     return <CompletedReportView document={document} readOnly onBack={() => navigate('/dashboard')} />
   return <main className="mx-auto max-w-4xl space-y-4 p-6">
     <Link to="/dashboard" className="text-sm underline">Voltar aos exames</Link>
-    {typeof document === 'string' ? <p role="status">{document}</p> : <HistoricalPrescription value={document} />}
+    {typeof document === 'string' ? <p role="status">{document}</p> : <ReadOnlyPrescription value={document} title="Prescrição anterior · Somente consulta" />}
   </main>
 }

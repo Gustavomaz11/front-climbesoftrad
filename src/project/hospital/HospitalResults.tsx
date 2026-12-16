@@ -3,9 +3,28 @@ import { Input as SurfaceInput } from '@/components/ui/input'
 import { Card as SurfaceCard } from '@/components/ui/card'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listHospitalResults, type HospitalResult } from '../features/reports/completed-report'
+import { Paperclip, Pill } from 'lucide-react'
+import { listHospitalResults, type DeliverySummary, type HospitalResult } from '../features/reports/completed-report'
 import { workspaceDocumentUrl } from '../features/companies/company-request-context'
 import { useAuthentication } from '../features/auth/auth-context'
+
+export function ReceivedDocuments({ hasPrescription, attachmentCount }: DeliverySummary) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <span>Laudo</span>
+      {hasPrescription && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-800 dark:text-emerald-300">
+          <Pill size={13} /> Prescrição Médica
+        </span>
+      )}
+      {attachmentCount > 0 && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-1 font-semibold text-sky-800 dark:text-sky-300">
+          <Paperclip size={13} /> {attachmentCount === 1 ? '1 anexo' : `${attachmentCount} anexos`}
+        </span>
+      )}
+    </div>
+  )
+}
 
 export const HospitalResults = () => {
   const { user } = useAuthentication()
@@ -68,7 +87,7 @@ export const HospitalResults = () => {
         <SurfaceTable className="w-full text-left text-sm">
           <SurfaceTableHeader className="bg-muted text-xs uppercase text-muted-foreground">
             <SurfaceTableRow>
-              {['Paciente', 'Exame', 'Médico', 'Recebido em', 'Ação'].map((label) => (
+              {['Paciente', 'Exame', 'Médico', 'Documentos', 'Recebido em', 'Ação'].map((label) => (
                 <SurfaceTableHead key={label} className="px-5 py-4">
                   {label}
                 </SurfaceTableHead>
@@ -86,10 +105,13 @@ export const HospitalResults = () => {
                   {item.physician.name}
                   <p className="text-xs text-muted-foreground">CRM {item.physician.crm}</p>
                 </SurfaceTableCell>
+                <SurfaceTableCell className="px-5 py-4">
+                  <ReceivedDocuments hasPrescription={item.hasPrescription} attachmentCount={item.attachmentCount} />
+                </SurfaceTableCell>
                 <SurfaceTableCell className="px-5 py-4">{new Date(item.sentAt!).toLocaleString('pt-BR')}</SurfaceTableCell>
                 <SurfaceTableCell className="px-5 py-4">
                   <Link
-                    className="font-semibold text-brand-700 underline"
+                    className="font-semibold text-foreground underline underline-offset-4"
                     to={workspaceDocumentUrl(
                       `/results/${item.id}`,
                       user!.activeCompany!.id,
@@ -98,7 +120,7 @@ export const HospitalResults = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Abrir laudo
+                    {item.hasPrescription || item.attachmentCount > 0 ? 'Abrir documentos' : 'Abrir laudo'}
                   </Link>
                 </SurfaceTableCell>
               </SurfaceTableRow>

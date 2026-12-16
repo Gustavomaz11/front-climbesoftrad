@@ -12,12 +12,16 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { useAuthentication } from '../auth/auth-context'
+import { HttpResponseError } from '../auth/auth-http-client'
 import { hasPermission } from '../auth/auth.types'
+import { DocumentSignatureModal } from '../physicians/components/DocumentSignatureModal'
 import { ReportToolbar } from '../reports/components/ReportToolbar'
 import { reportEditorExtensions } from '../reports/report-editor.extensions'
+import { useAuditedDocumentPrint } from '../reports/use-audited-report-print'
 import '../reports/report-editor.css'
 import {
   getExamPrescription,
+  recordPrescriptionPrint,
   saveExamPrescription,
   signExamPrescription,
   uploadPrescriptionImage,
@@ -36,12 +40,17 @@ const statusLabel = (status: SaveStatus, signature: PrescriptionSignature | null
   if (status === 'saving') return 'Salvando...'
   if (status === 'pending') return 'Alterações pendentes'
   if (status === 'error') return 'Falha ao salvar'
-  if (signature) return `Assinada por ${signature.name}`
+  if (signature) return signature.image ? `Assinada por ${signature.name}` : 'Assinatura anterior sem imagem'
   return 'Prescrição salva'
 }
 
 export const PrescriptionEditorPage = () => {
   const { examId } = useParams()
+  if (!examId) return <Navigate replace to="/dashboard" />
+  return <PrescriptionEditor key={examId} examId={examId} />
+}
+
+function PrescriptionEditor({ examId }: { examId: string }) {
   const navigate = useNavigate()
   const { user, registerContextChangeGuard } = useAuthentication()
   const workflow = useWorkflowStatus(examId)
@@ -59,6 +68,9 @@ export const PrescriptionEditorPage = () => {
   const protocolSourceRef = useRef<ProtocolSource | null>(null)
   const [status, setStatus] = useState<SaveStatus>('loading')
   const [signing, setSigning] = useState(false)
+  const [confirmSign, setConfirmSign] = useState(false)
+  const [signError, setSignError] = useState('')
+  const [loadedSignatureId, setLoadedSignatureId] = useState<string | null>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -68,6 +80,10 @@ export const PrescriptionEditorPage = () => {
   const imageInputRef = useRef<HTMLInputElement>(null)
   const signatureRef = useRef<HTMLDivElement>(null)
   const saveChainRef = useRef<Promise<void>>(Promise.resolve())
+  const recordPrint = useCallback(() => recordPrescriptionPrint(examId, signature), [examId, signature])
+  const signatureReady = !signature?.image || loadedSignatureId === signature.image.id
+  const canPrint = Boolean(exam && examId === exam.id && status === 'saved' && signatureReady && !confirmSign && !uploadingImage)
+  const printing = useAuditedDocumentPrint(canPrint, recordPrint)
 
   const editor = useEditor({
     extensions: reportEditorExtensions,
@@ -79,6 +95,7 @@ export const PrescriptionEditorPage = () => {
       signedRevisionRef.current = -1
       setRevision(revisionRef.current)
       setSignature(null)
+      setLoadedSignatureId(null)
       setStatus('pending')
     },
   })
@@ -111,8 +128,8 @@ export const PrescriptionEditorPage = () => {
   }, [canEdit, editor, queueSave, status])
 
   useEffect(() => {
-    editor?.setEditable(canEdit)
-  }, [canEdit, editor])
+    if (editor) setEditorEditableWithoutContentUpdate(editor, canEdit && !signing && !printing.busy)
+  }, [canEdit, editor, signing, printing.busy])
 
   useEffect(() => {
     if (!editor || !examId) return
@@ -166,9 +183,11 @@ export const PrescriptionEditorPage = () => {
     }
   }, [saveNow, signing, status])
 
-  const signNow = async () => {
-    if (!editor || !examId || signing || !canSign) return
+  const signNow = async (signatureId: string) => {
+    if (!editor || !examId || signing || !canSign || !confirmSign || uploadingImage) return
+    setSignError('')
     const targetRevision = revisionRef.current
+    const previousSignedRevision = signedRevisionRef.current
     const content = editor.getJSON()
     const protocolSelectionId = protocolSourceRef.current?.selectionId
     signedRevisionRef.current = targetRevision
@@ -178,8 +197,12 @@ export const PrescriptionEditorPage = () => {
     const operation = saveChainRef.current
       .catch(() => undefined)
       .then(async () => {
-        const result = await signExamPrescription(examId, content, protocolSelectionId)
+        const result = await signExamPrescription(examId, content, signatureId, protocolSelectionId)
+        if (result.signature?.image?.id !== signatureId)
+          throw new Error('Imagem da assinatura não confirmada.')
+        if (revisionRef.current !== targetRevision) return
         setSignature(result.signature)
+        setConfirmSign(false)
         if (result.presentation) setPresentation(result.presentation)
         setStatus('saved')
         window.requestAnimationFrame(() => {
@@ -189,9 +212,14 @@ export const PrescriptionEditorPage = () => {
     saveChainRef.current = operation
     try {
       await operation
-    } catch {
-      signedRevisionRef.current = -1
-      setStatus('error')
+    } catch (failure) {
+      signedRevisionRef.current = previousSignedRevision
+      setStatus(previousSignedRevision === targetRevision ? 'saved' : 'error')
+      setSignError(failure instanceof HttpResponseError && failure.status === 409
+        ? 'A assinatura ou o exame mudou. Feche esta janela e confira a versão atual antes de assinar.'
+        : failure instanceof HttpResponseError && failure.status === 400
+          ? 'Preencha a prescrição e confira as imagens inseridas antes de assinar.'
+          : 'Não foi possível assinar a prescrição. Confira seu acesso e sua assinatura e tente novamente.')
     } finally {
       setEditorEditableWithoutContentUpdate(editor, canEdit)
       setSigning(false)
@@ -246,9 +274,19 @@ export const PrescriptionEditorPage = () => {
   if (workflow.value?.isPriorExam) return <Navigate replace to={`/history/${examId}/prescriptions${window.location.search}`} />
   return (
     <main className="min-h-screen bg-muted">
-      {examId ? <WorkflowEditorBanner id={examId} status={workflow.value} onChange={workflow.refresh} /> : null}
-      {examId ? <PatientHistoryPanel examId={examId} /> : null}
-      {examId && canEdit && user && hasPermission(user, 'contrast.protocols.view') ? <PrescriptionProtocolPanel examId={examId} source={protocolSource} disabled={!exam || signing || status === 'loading'} onApply={(content, source) => { protocolSourceRef.current = source; setProtocolSource(source); editor.commands.setContent(content); }} /> : null}
+      <div className="report-editor-chrome">
+        <WorkflowEditorBanner id={examId} status={workflow.value} onChange={workflow.refresh} />
+        <PatientHistoryPanel examId={examId} />
+        {canEdit && user && hasPermission(user, 'contrast.protocols.view') && (
+          <PrescriptionProtocolPanel examId={examId} source={protocolSource}
+            disabled={!exam || signing || printing.busy || status === 'loading'}
+            onApply={(content, source) => {
+              protocolSourceRef.current = source
+              setProtocolSource(source)
+              editor.commands.setContent(content)
+            }} />
+        )}
+      </div>
       <header className="report-editor-chrome flex min-h-16 flex-wrap items-center justify-between gap-3 bg-card px-4 py-3 text-white sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Button
@@ -289,18 +327,19 @@ export const PrescriptionEditorPage = () => {
             <Button
               size="sm"
               loading={signing}
-              disabled={!exam || status === 'loading'}
+              disabled={!exam || status === 'loading' || uploadingImage || printing.busy}
               leftIcon={<BadgeCheck size={16} />}
-              onClick={() => void signNow()}
+              onClick={() => { setSignError(''); setConfirmSign(true) }}
             >
-              {signature ? 'Assinada' : 'Assinar prescrição'}
+              {signature ? 'Assinar novamente' : 'Assinar prescrição'}
             </Button>
           ) : null}
           <Button
             variant="ghost"
             size="icon"
             className="text-white hover:bg-card/10 hover:text-white"
-            onClick={() => window.print()}
+            disabled={!canPrint || printing.busy}
+            onClick={() => void printing.print()}
             aria-label="Imprimir prescrição"
           >
             <Printer size={19} />
@@ -314,8 +353,8 @@ export const PrescriptionEditorPage = () => {
           saving={status === 'saving'}
           uploadingImage={uploadingImage}
           zoom={zoom}
-          editable={canEdit}
-          canUploadImage={canUploadImage}
+          editable={canEdit && !signing && !printing.busy}
+          canUploadImage={canUploadImage && !signing && !printing.busy}
           onSave={saveNow}
           onInsertImage={() => imageInputRef.current?.click()}
           onZoomIn={() => setZoom((value) => Math.min(2, value + 0.25))}
@@ -339,20 +378,28 @@ export const PrescriptionEditorPage = () => {
           <Alert variant="error">Não foi possível carregar a prescrição.</Alert>
         </div>
       ) : null}
+      {printing.error && <p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">{printing.error}</p>}
+      <p className="report-print-denied">Use o botão Imprimir prescrição para registrar a impressão.</p>
       <div className="report-editor-canvas overflow-auto bg-muted px-3 py-8 sm:px-8">
         <article
-          className="report-document mx-auto min-h-[1120px] w-full max-w-[850px] bg-card px-8 py-12 shadow-xl sm:px-16 sm:py-16"
+          className="report-document prescription-document mx-auto min-h-[1120px] w-full max-w-[850px] bg-card px-8 py-12 shadow-xl sm:px-16 sm:py-16"
           style={{ zoom }}
         >
           <p className="mb-8 whitespace-pre-line text-center font-semibold">
             {presentation.headerText}
           </p>
+          {exam && <div className="mb-6 border-b pb-4">
+            <h2 className="text-xl font-bold">{exam.patientName}</h2>
+            <p className="mt-1 text-sm">Prescrição Médica · {exam.studyDescription} · {new Date(exam.performedAt).toLocaleDateString('pt-BR')}</p>
+          </div>}
+          {!signature && <p className="hidden font-bold print:block">Rascunho sem assinatura</p>}
           <EditorContent editor={editor} />
           {signature ? (
             <div ref={signatureRef}>
               <PrescriptionSignatureBlock
                 signature={signature}
                 signatureText={presentation.signatureText}
+                onImageReady={setLoadedSignatureId}
               />
             </div>
           ) : null}
@@ -361,6 +408,15 @@ export const PrescriptionEditorPage = () => {
           </p>
         </article>
       </div>
+      <DocumentSignatureModal
+        kind="prescription"
+        open={confirmSign && canSign}
+        busy={signing}
+        patientName={exam?.patientName}
+        error={signError}
+        onClose={() => { if (!signing) setConfirmSign(false) }}
+        onSign={signatureId => void signNow(signatureId)}
+      />
     </main>
   )
 }

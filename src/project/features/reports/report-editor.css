@@ -68,8 +68,13 @@
   pointer-events: none;
 }
 
-.completed-report .ProseMirror {
+.completed-report .ProseMirror,
+.prescription-document .ProseMirror {
   min-height: 0;
+}
+
+.prescription-document .ProseMirror p.is-editor-empty:first-child::before {
+  content: "Comece a digitar a prescrição...";
 }
 
 .report-physician-signature {
@@ -119,6 +124,11 @@
   .report-editor-canvas {
     padding: 0 !important;
     background: white !important;
+    overflow: visible !important;
+  }
+
+  .report-physician-signature, .report-physician-signature p {
+    color: #172033 !important;
   }
 
   .report-document {
@@ -126,5 +136,7 @@
     zoom: 1 !important;
     min-height: auto !important;
     box-shadow: none !important;
+    color: #172033 !important;
+    background: white !important;
   }
 }

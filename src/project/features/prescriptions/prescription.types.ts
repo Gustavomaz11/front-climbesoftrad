@@ -1,6 +1,7 @@
 import type { DocumentPresentation } from '../companies/company.types'
 import type { JSONContent } from '@tiptap/core'
 import type { ProtocolSource } from '../contrast-protocols/contrast-protocol.types'
+import type { PhysicianSignatureImage } from '../physicians/physician-signature-api'
 
 export interface PrescriptionExamSummary {
   companyId: string
@@ -14,6 +15,7 @@ export interface PrescriptionExamSummary {
 }
 
 export interface PrescriptionSignature {
+  image?: PhysicianSignatureImage
   userId: string
   name: string
   specialty: string

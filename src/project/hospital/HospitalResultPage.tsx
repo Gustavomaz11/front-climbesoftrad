@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
-import { CompletedReportView } from '../features/reports/CompletedReportView'
-import { getHospitalResult, type CompletedReport } from '../features/reports/completed-report'
+import { getHospitalResult, type HospitalResultDocument } from '../features/reports/completed-report'
+import { HospitalResultDocuments } from './HospitalResultDocuments'
 
 export default function HospitalResultPage() {
-  const { id } = useParams(),
-    navigate = useNavigate()
-  const [document, setDocument] = useState<CompletedReport | null>(null),
+  const { id = '' } = useParams()
+  return <Result key={id} id={id} />
+}
+
+function Result({ id }: { id: string }) {
+  const navigate = useNavigate()
+  const [document, setDocument] = useState<HospitalResultDocument | null>(null),
     [error, setError] = useState(false)
   useEffect(() => {
     let active = true
-    void getHospitalResult(id!)
+    void getHospitalResult(id)
       .then((result) => {
         if (active) setDocument(result)
       })
@@ -26,13 +30,13 @@ export default function HospitalResultPage() {
     return (
       <main className="p-8">
         <p role="alert">Laudo indisponível para este hospital ou ainda não enviado.</p>
-        <Button className="mt-4" onClick={() => navigate('/dashboard')}>
-          Voltar ao Hospital
+        <Button className="mt-4" onClick={() => navigate('/results')}>
+          Voltar aos laudos recebidos
         </Button>
       </main>
     )
   return document ? (
-    <CompletedReportView document={document} onBack={() => navigate('/dashboard')} />
+    <HospitalResultDocuments document={document} onBack={() => navigate('/results')} />
   ) : (
     <p role="status" className="p-8">
       Carregando laudo…
