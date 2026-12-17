@@ -409,7 +409,6 @@ function PrescriptionEditor({ examId }: { examId: string }) {
         </article>
       </div>
       <DocumentSignatureModal
-        kind="prescription"
         open={confirmSign && canSign}
         busy={signing}
         patientName={exam?.patientName}

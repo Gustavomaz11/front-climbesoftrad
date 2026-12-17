@@ -18,3 +18,24 @@ export const revalidateReport=(examId:string,completionId:string,expectedVersion
 export const forceReleaseReport=(examId:string,reason:string)=>post(`/exams/${examId}/report/session/force-release`,{reason})
 export const recordReportActivity = (id: string, activity: 'PRINT_REQUESTED' | 'EXPORT_REQUESTED', documentKind?: 'PRESCRIPTION') =>
   post(`/report-versions/${id}/activity`, { activity, documentKind })
+
+export interface MyReport {
+  id: string
+  examId: string
+  unitId: string
+  patientName: string
+  studyDescription: string
+  modality: string
+  performedAt: string
+  unit: string
+  originUnitName: string | null
+  finalizedAt: string
+  sentAt: string | null
+  version: number
+  hasImages: boolean
+}
+
+export function listMyReports(search: string, page: number, pageSize: number) {
+  const params = new URLSearchParams({ search: search.trim(), page: String(page), pageSize: String(pageSize) })
+  return apiRequestJson<{ items: MyReport[]; total: number }>(`/reports/mine?${params}`, {}, { authenticated: true })
+}

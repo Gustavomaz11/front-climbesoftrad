@@ -16,12 +16,12 @@ export const saveExamReport = (examId: string, content: JSONContent, clientId:st
     { authenticated: true },
   )
 
-export const uploadReportImage = (examId: string, file: File, clientId:string) => {
+export const uploadReportImage = (examId: string, file: File, clientId: string, signal?: AbortSignal) => {
   const body = new FormData()
   body.set('file', file)
   return apiRequestJson<UploadedReportImage>(
     `/exams/${examId}/report/images`,
-    { method: 'POST', body,headers:{'X-Report-Client-Id':clientId} },
+    { method: 'POST', body, signal, headers: { 'X-Report-Client-Id': clientId } },
     { authenticated: true },
   )
 }

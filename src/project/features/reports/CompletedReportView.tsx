@@ -1,5 +1,5 @@
-import { EditorContent, useEditor } from '@tiptap/react'
-import { useState } from 'react'
+import { EditorContent, useEditor, type Editor } from '@tiptap/react'
+import { useEffect, useState } from 'react'
 import { Printer, Send } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { SendReportModal } from './SendReportModal'
@@ -10,6 +10,28 @@ import './report-editor.css'
 import {ReportLifecyclePanel} from './ReportLifecyclePanel'
 import {useAuditedReportPrint} from './use-audited-report-print'
 import type {ReportHistory} from './report-lifecycle-api'
+
+function useReportImageStatus(editor: Editor | null) {
+  const [result, setResult] = useState<{ editor: Editor; state: 'loading' | 'ready' | 'error' } | null>(null)
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const images = Array.from(editor.view.dom.querySelectorAll('img'))
+    const check = () => {
+      const failed = images.some(image => image.complete && !image.naturalWidth)
+      setResult({ editor, state: failed ? 'error' : images.every(image => image.complete) ? 'ready' : 'loading' })
+    }
+    images.forEach(image => {
+      image.addEventListener('load', check)
+      image.addEventListener('error', check)
+    })
+    check()
+    return () => images.forEach(image => {
+      image.removeEventListener('load', check)
+      image.removeEventListener('error', check)
+    })
+  }, [editor])
+  return result?.editor === editor ? result.state : 'loading'
+}
 
 export const CompletedReportView = ({
   document,
@@ -33,8 +55,10 @@ export const CompletedReportView = ({
   const [confirm, setConfirm] = useState(false)
   const [loadedSignatureId,setLoadedSignatureId]=useState<string|null>(null)
   const signatureReady=!document.signature || loadedSignatureId===document.signature.id
+  const imageStatus = useReportImageStatus(editor)
+  const printReady = signatureReady && imageStatus === 'ready'
   const [history,setHistory]=useState<ReportHistory|null>(null)
-  const printing=useAuditedReportPrint(document.id,signatureReady)
+  const printing=useAuditedReportPrint(document.id,printReady)
   return (
     <main className="completed-report-page min-h-screen bg-background pb-10">
       <header className="report-editor-chrome flex flex-wrap items-center justify-between gap-3 bg-card px-6 py-4 text-white">
@@ -45,10 +69,10 @@ export const CompletedReportView = ({
           {readOnly ? 'Laudo anterior · Somente consulta' : document.version>1?'Laudo reassinado':'Laudo assinado'}{document.sentAt?' · Enviado ao hospital':''}
         </h1>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={!signatureReady||printing.busy} onClick={() => void printing.print()} leftIcon={<Printer size={16} />}>
+          <Button variant="outline" disabled={!printReady||printing.busy} onClick={() => void printing.print()} leftIcon={<Printer size={16} />}>
             Imprimir
           </Button>
-          <Button variant="outline" title="Na janela de impressão, selecione Salvar como PDF" disabled={!signatureReady||printing.busy} onClick={()=>void printing.print('EXPORT_REQUESTED')}>Exportar PDF</Button>
+          <Button variant="outline" title="Na janela de impressão, selecione Salvar como PDF" disabled={!printReady||printing.busy} onClick={()=>void printing.print('EXPORT_REQUESTED')}>Exportar PDF</Button>
           {!readOnly && canSend && history?.isLatest && ['SIGNED','RESIGNED','REVALIDATED'].includes(history.workflowState) && !document.sentAt && document.originUnitName && (
             <Button onClick={() => setConfirm(true)} leftIcon={<Send size={16} />}>
               Enviar ao hospital
@@ -56,6 +80,10 @@ export const CompletedReportView = ({
           )}
         </div>
       </header>
+      {imageStatus === 'loading' && <p className="report-editor-chrome p-4 text-sm" role="status">Carregando o laudo para impressão…</p>}
+      {imageStatus === 'error' && <p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">
+        Uma imagem do laudo não carregou. Atualize a página antes de imprimir ou exportar o PDF.
+      </p>}
       {printing.error&&<p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">{printing.error}</p>}
       <p className="report-print-denied">Use os botões Imprimir ou Exportar PDF do sistema para registrar esta ação no histórico.</p>
       {!readOnly && <ReportLifecyclePanel document={document} onRevisionStarted={onRevisionStarted} onHistory={setHistory}/>}

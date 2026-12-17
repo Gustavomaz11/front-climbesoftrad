@@ -17,19 +17,18 @@ import {
   getExamReport,
   closeReportSession,
   saveExamReport,
-  uploadReportImage,
 } from './report-api'
 import {useReportSession} from './use-report-session'
+import { useReportOpening } from './use-report-opening'
 import {Modal} from '../../components/ui/Modal'
-import { reportEditorExtensions } from './report-editor.extensions'
+import { reportDraftExtensions } from './report-editor.extensions'
+import { reportImageTypes } from './report-images'
+import { useReportImages } from './use-report-images'
 import type { ReportExamSummary } from './report.types'
 import { ReportToolbar } from './components/ReportToolbar'
 import './report-editor.css'
-import { apiRequestJson } from '../auth/auth-http-client'
-import type { WorkflowStatus } from '../exam-workflow/use-workflow-status'
 import { CompletedReportView } from './CompletedReportView'
-import { getCompletedReport, finalizeReport, reportCompletionError, type CompletedReport } from './completed-report'
-import { DocumentSignatureModal } from '../physicians/components/DocumentSignatureModal'
+import { getCompletedReport, signAndSendReport, reportCompletionError, type CompletedReport } from './completed-report'
 
 type SaveStatus = 'loading' | 'pending' | 'saving' | 'saved' | 'error'
 
@@ -45,6 +44,11 @@ const savedLabel = (status: SaveStatus, updatedAt: string | null) => {
 
 export const ReportEditorPage = () => {
   const { examId } = useParams()
+  if (!examId) return <Navigate replace to="/dashboard" />
+  return <ReportEditor key={examId} examId={examId} />
+}
+
+const ReportEditor = ({ examId }: { examId: string }) => {
   const navigate = useNavigate()
   const { user, registerContextChangeGuard } = useAuthentication()
   const workflow = useWorkflowStatus(examId)
@@ -52,13 +56,20 @@ export const ReportEditorPage = () => {
   const [showAttachments, setShowAttachments] = useState(false)
   const [loadedExamId, setLoadedExamId] = useState<string | null>(null)
   const [loadRevision,setLoadRevision]=useState(0)
-  const [finalizing, setFinalizing] = useState(false), [confirmFinalize, setConfirmFinalize] = useState(false), [finishError, setFinishError] = useState('')
+  const [finalizing, setFinalizing] = useState(false), [finishError, setFinishError] = useState('')
   const finishingRef = useRef(false)
   const [clientId,setClientId]=useState(()=>crypto.randomUUID())
   const [leaseHeld,setLeaseHeld]=useState(false),[confirmExit,setConfirmExit]=useState(false),[exitBusy,setExitBusy]=useState(false),[exitError,setExitError]=useState('')
   const lastContentRef=useRef<JSONContent>(emptyDocument)
+  const reportingDoctor = Boolean(user?.role === 'DOCTOR' && hasPermission(user, 'reports.edit'))
+  const draftReady = loadedExamId === examId && !completion
+  const openingError = useReportOpening({
+    examId: draftReady ? examId : undefined, clientId, user, status: workflow.value, refresh: workflow.refresh, leaseHeld,
+  })
   const assignedToOther = Boolean(workflow.value?.reportingUserId && workflow.value.reportingUserId !== user?.id)
-  const canEdit = Boolean(user?.role==='DOCTOR' && leaseHeld && !exitBusy && !assignedToOther && workflow.value?.reportingUserId === user.id && workflow.value?.workflowState === 'IN_PROGRESS' && loadedExamId === examId && hasPermission(user, 'reports.edit') && workflow.mutable && !completion && !finalizing)
+  const assignedDraft = Boolean(reportingDoctor && draftReady && workflow.mutable &&
+    workflow.value?.workflowState === 'IN_PROGRESS' && workflow.value.reportingUserId === user?.id)
+  const canEdit = assignedDraft && leaseHeld && !exitBusy && !finalizing
   const canUploadImage = Boolean(canEdit && user && hasPermission(user, 'reports.images.upload'))
   const [presentation, setPresentation] = useState<DocumentPresentation>({
     headerText: '',
@@ -68,7 +79,6 @@ export const ReportEditorPage = () => {
   const [exam, setExam] = useState<ReportExamSummary | null>(null)
   const [status, setStatus] = useState<SaveStatus>('loading')
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
-  const [uploadingImage, setUploadingImage] = useState(false)
   const [revision, setRevision] = useState(0)
   const [documentZoom, setDocumentZoom] = useState(1)
   const loadedRef = useRef(false)
@@ -77,7 +87,7 @@ export const ReportEditorPage = () => {
   const saveChainRef = useRef<Promise<void>>(Promise.resolve())
 
   const editor = useEditor({
-    extensions: reportEditorExtensions,
+    extensions: reportDraftExtensions,
     content: emptyDocument,
     editable: canEdit,
     onUpdate: ({editor:current}) => {
@@ -89,7 +99,8 @@ export const ReportEditorPage = () => {
     },
   })
 
-  const session=useReportSession({examId,clientId,enabled:Boolean(user?.role==='DOCTOR' && workflow.mutable && loadedExamId===examId && workflow.value?.workflowState==='IN_PROGRESS' && workflow.value?.reportingUserId===user.id && !completion),onHeld:setLeaseHeld,content:()=>lastContentRef.current})
+  const images = useReportImages(draftReady ? editor : null, examId, clientId, canUploadImage && !confirmExit)
+  const session=useReportSession({examId,clientId,enabled:assignedDraft,onHeld:setLeaseHeld,content:()=>lastContentRef.current})
 
   const queueSave = useCallback(
     (content: JSONContent, targetRevision: number) => {
@@ -119,7 +130,7 @@ export const ReportEditorPage = () => {
   }, [canEdit, editor, queueSave, status])
 
   useEffect(() => {
-    editor?.setEditable(canEdit)
+    editor?.setEditable(canEdit, false)
   }, [canEdit, editor])
 
   useEffect(() => {
@@ -170,7 +181,7 @@ export const ReportEditorPage = () => {
       saveNow()
     }
     const protectUnsavedChanges = (event: BeforeUnloadEvent) => {
-      if (status !== 'pending' && status !== 'saving') return
+      if (!finishingRef.current && !images.uploading && status !== 'pending' && status !== 'saving') return
       event.preventDefault()
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -179,29 +190,12 @@ export const ReportEditorPage = () => {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('beforeunload', protectUnsavedChanges)
     }
-  }, [saveNow, status])
-
-  const insertImage = async (file: File) => {
-    if (!editor || !examId || !canUploadImage) return
-    setUploadingImage(true)
-    try {
-      const image = await uploadReportImage(examId, file,clientId)
-      editor
-        .chain()
-        .focus()
-        .insertContent({
-          type: 'image',
-          attrs: { src: image.url, storageKey: image.storageKey, alt: file.name },
-        })
-        .run()
-    } finally {
-      setUploadingImage(false)
-    }
-  }
+  }, [saveNow, status, images.uploading])
 
   useEffect(
     () =>
       registerContextChangeGuard(async () => {
+        if (images.uploading) throw new Error('Aguarde o envio das imagens antes de trocar de unidade.')
         if (finishingRef.current) throw new Error('Aguarde a finalização do laudo antes de trocar o contexto.')
         if (!editor || !examId || !loadedRef.current || !leaseHeld) return
         editor.setEditable(false, false)
@@ -220,7 +214,7 @@ export const ReportEditorPage = () => {
           throw error
         }
       }),
-    [canEdit, editor, examId, registerContextChangeGuard, leaseHeld,clientId,workflow],
+    [canEdit, editor, examId, registerContextChangeGuard, leaseHeld,clientId,workflow,images.uploading],
   )
 
   useEffect(() => {
@@ -230,41 +224,80 @@ export const ReportEditorPage = () => {
     return () => { active = false }
   }, [examId, workflow.value?.workflowState, completion])
 
-  const finish = async (signatureId: string) => {
-    if (!editor || !examId || finishingRef.current || !canEdit) return
-    finishingRef.current = true; setFinalizing(true); setFinishError(''); editor.setEditable(false)
+  const finish = async () => {
+    if (!editor || !exam || finishingRef.current || images.uploading || !canEdit || confirmExit) return
+    finishingRef.current = true
+    setFinalizing(true)
+    setFinishError('')
+    editor.setEditable(false, false)
     try {
       await saveChainRef.current
-      const saved = await saveExamReport(examId, editor.getJSON(),clientId)
-      setUpdatedAt(saved.updatedAt); setStatus('saved')
-      const current = await apiRequestJson<WorkflowStatus>(`/exams/${examId}/workflow-status`, {}, { authenticated: true })
-      const result = await finalizeReport(examId, current.workflowVersion, saved.contentHash, signatureId,clientId)
-      setCompletion(result); setConfirmFinalize(false); workflow.refresh()
-    } catch (failure) { setFinishError(reportCompletionError(failure)) }
-    finally { finishingRef.current = false; setFinalizing(false) }
+      setStatus('saving')
+      const saved = await saveExamReport(examId, editor.getJSON(), clientId)
+      setUpdatedAt(saved.updatedAt)
+      setStatus('saved')
+      const result = await signAndSendReport(examId, saved.contentHash, clientId)
+      setCompletion(result)
+      workflow.refresh()
+    } catch (failure) {
+      setStatus(current => current === 'saving' ? 'error' : current)
+      setFinishError(reportCompletionError(failure))
+    } finally {
+      finishingRef.current = false
+      setFinalizing(false)
+    }
   }
 
   const leave=useCallback(async(forced=false)=>{
-    if(!examId || !editor || exitBusy)return
-    setExitBusy(true);setExitError('');editor.setEditable(false)
+    if(!examId || !editor || exitBusy || finishingRef.current)return
+    setExitBusy(true);setExitError('');editor.setEditable(false, false)
     try{await saveChainRef.current;await closeReportSession(examId,clientId,editor.getJSON());setLeaseHeld(false);setStatus('saved');navigate('/my-queue',{replace:true,state:forced?{message:'Laudo salvo. Edição encerrada pela administração.'}:undefined})}
     catch{setExitError('Não foi possível salvar e encerrar. Mantenha o painel aberto e tente novamente.');setExitBusy(false)}
   },[examId,editor,clientId,exitBusy,navigate])
   useEffect(()=>{
-    if(!session.releaseReason || exitBusy || exitError)return
+    if(!session.releaseReason || exitBusy || exitError || finalizing || completion)return
     let active=true
     queueMicrotask(()=>{if(active)void leave(true)})
     return()=>{active=false}
-  },[session.releaseReason,exitBusy,exitError,leave])
+  },[session.releaseReason,exitBusy,exitError,leave,finalizing,completion])
 
   if (workflow.value?.isPriorExam) return <Navigate replace to={`/history/${examId}/reports${window.location.search}`} />
   if (!editor) return null
   if (completion) return <CompletedReportView document={completion} canSend={Boolean(user?.permissions.includes('reports.deliver'))}
     onBack={() => navigate('/dashboard')} onRevisionStarted={()=>window.location.reload()} onSent={sentAt => setCompletion(current => current ? { ...current, sentAt } : current)} />
 
-  return (
+  const locked = Boolean(workflow.value?.editingUserId && workflow.value.editingUserId !== user?.id)
+  const canTakeOver = reportingDoctor && assignedToOther && workflow.mutable && workflow.value?.workflowState === 'TYPED' && !locked
+  const banner = <WorkflowEditorBanner id={examId} status={workflow.value} canTakeOver={canTakeOver} onChange={() => {
+    setClientId(crypto.randomUUID())
+    setLoadedExamId(null)
+    setLoadRevision(n => n + 1)
+    workflow.refresh()
+  }} />
+
+  if (status === 'error' && !exam) return (
     <main className="min-h-screen bg-muted">
-      {examId ? <WorkflowEditorBanner id={examId} status={workflow.value} canStart={Boolean(user?.role==='DOCTOR' && (!assignedToOther || workflow.value?.workflowState==='TYPED') && hasPermission(user, 'reports.edit'))} onChange={()=>{setClientId(crypto.randomUUID());setLoadedExamId(null);setLoadRevision(n=>n+1);workflow.refresh()}} /> : null}
+      {banner}
+      <div className="mx-auto max-w-3xl space-y-4 p-6">
+        <h1 className="text-xl font-semibold">Laudário</h1>
+        {locked ? <p>Aguarde o encerramento da sessão para abrir o laudo.</p>
+          : canTakeOver ? <p>Outro médico digitou este laudo. Para assumir a edição, informe a justificativa acima.</p>
+          : <Alert variant="error">Não foi possível carregar o laudo. Verifique o acesso e a conexão.</Alert>}
+        <div className="flex flex-wrap gap-3">
+          <Button variant="outline" onClick={() => navigate('/dashboard')}>Voltar aos exames</Button>
+          {!canTakeOver && <Button onClick={() => window.location.reload()}>Atualizar página</Button>}
+        </div>
+      </div>
+    </main>
+  )
+
+  return (
+    <main className="min-h-screen bg-muted" data-report-editor="" {...images.dropHandlers}>
+      {banner}
+      {openingError && !assignedDraft && !exitBusy && <Alert variant="error" className="report-editor-chrome items-center">
+        <span className="flex-1">{openingError}</span>
+        <Button size="sm" variant="outline" onClick={() => window.location.reload()}>Atualizar página</Button>
+      </Alert>}
       {session.error && <p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">{session.error}</p>}
       {session.releaseReason && <aside role="alert" className="report-editor-chrome border-b p-4 text-sm">Encerramento solicitado pela administração: {session.releaseReason}. Salvando o conteúdo antes de sair.{exitError && <><p>{exitError}</p><Button disabled={exitBusy} onClick={()=>void leave(true)}>Tentar salvar e encerrar</Button></>}</aside>}
       {examId ? <PatientHistoryPanel examId={examId} /> : null}
@@ -278,6 +311,7 @@ export const ReportEditorPage = () => {
               if(leaseHeld){setConfirmExit(true);return}
               navigate('/dashboard')
             }}
+            disabled={images.uploading || finalizing}
             aria-label="Voltar aos exames"
           >
             <ArrowLeft size={20} />
@@ -291,12 +325,17 @@ export const ReportEditorPage = () => {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {examId && user && hasPermission(user, 'attachments.view') && <>
             {hasPermission(user, 'exams.view') && <StudyDownloadButton id={examId} />}
-            <Button variant="outline" size="sm" disabled={!exam} onClick={() => setShowAttachments(true)}>Documentos do exame</Button>
+            <Button variant="outline" size="sm" disabled={!exam || finalizing} onClick={() => setShowAttachments(true)}>Documentos do exame</Button>
           </>}
-          {user?.role === 'DOCTOR' && user.permissions.includes('reports.finalize') && <Button disabled={!canEdit || workflow.value?.workflowState !== 'IN_PROGRESS' || !exam} onClick={() => setConfirmFinalize(true)}>Finalizar laudo</Button>}
+          {user?.role === 'DOCTOR' && user.permissions.includes('reports.finalize') && (
+            <Button type="button" disabled={!canEdit || images.uploading || !exam || confirmExit}
+              aria-busy={finalizing} onClick={() => void finish()}>
+              {finalizing ? <><LoaderCircle className="size-4 animate-spin" />Assinando e enviando…</> : 'Assinar e enviar'}
+            </Button>
+          )}
           <span
             className={`hidden items-center gap-2 text-xs font-semibold sm:flex ${status === 'error' ? 'text-red-300' : 'text-cyan-100/75'}`}
           >
@@ -326,7 +365,7 @@ export const ReportEditorPage = () => {
         <ReportToolbar
           editor={editor}
           saving={status === 'saving'}
-          uploadingImage={uploadingImage}
+          uploadingImage={images.uploading}
           zoom={documentZoom}
           onSave={saveNow}
           onInsertImage={() => imageInputRef.current?.click()}
@@ -336,28 +375,38 @@ export const ReportEditorPage = () => {
           editable={canEdit}
           canUploadImage={canUploadImage}
         />
+        {finishError && <Alert variant="error" className="items-center">
+          <span className="flex-1">{finishError}</span>
+          <Button size="sm" variant="outline" onClick={() => setFinishError('')}>Fechar</Button>
+        </Alert>}
+        {images.uploading && <p role="status" className="flex items-center gap-2 border-b bg-card px-6 py-2 text-sm">
+          <LoaderCircle className="animate-spin" size={16} /> Inserindo imagens no laudo…
+        </p>}
+        {images.error && <Alert variant="error" className="items-center">
+          <span className="flex-1">{images.error}</span>
+          <Button size="sm" variant="outline" onClick={images.clearError}>Fechar</Button>
+        </Alert>}
       </div>
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept={reportImageTypes.join(',')}
+        multiple
+        disabled={!canUploadImage || images.uploading}
         className="hidden"
         onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (file) void insertImage(file)
+          if (event.target.files) void images.insert(Array.from(event.target.files))
           event.target.value = ''
         }}
       />
 
-      {status === 'error' && !exam ? (
-        <div className="mx-auto max-w-3xl p-6">
-          <Alert variant="error">
-            Não foi possível carregar o laudo. Verifique o acesso e a conexão.
-          </Alert>
-        </div>
-      ) : null}
       <div className="report-editor-canvas overflow-auto bg-muted px-3 py-8 sm:px-8">
+        {canUploadImage && <div className="report-editor-chrome mx-auto mb-3 flex max-w-[850px] items-center justify-center text-center text-xs text-muted-foreground">
+          {images.dragging ? <span className="font-semibold text-primary">Solte aqui para inserir no laudo</span>
+            : <span>Arraste imagens para a folha ou cole com Ctrl+V. Para redimensionar, arraste um canto da imagem.</span>}
+        </div>}
         <article
+          data-dragging={images.dragging}
           className="report-document mx-auto min-h-[1120px] w-full max-w-[850px] bg-card px-8 py-12 shadow-xl sm:px-16 sm:py-16"
           style={{ zoom: documentZoom }}
         >
@@ -373,7 +422,6 @@ export const ReportEditorPage = () => {
       <Modal open={confirmExit} title="Salvar e sair do laudário" description="O conteúdo será mantido como Digitado, no seu nome." onClose={()=>{if(!exitBusy)setConfirmExit(false)}} dismissible={!exitBusy}>
         {exitError&&<p role="alert" className="text-destructive">{exitError}</p>}<div className="flex justify-end gap-3"><Button variant="outline" disabled={exitBusy} onClick={()=>setConfirmExit(false)}>Continuar laudando</Button><Button disabled={exitBusy} onClick={()=>void leave()}>{exitBusy?'Salvando…':'Salvar e sair'}</Button></div>
       </Modal>
-      <DocumentSignatureModal kind="report" open={confirmFinalize} busy={finalizing} error={finishError} patientName={exam?.patientName} onClose={() => { if (!finalizing) setConfirmFinalize(false) }} onSign={signatureId => void finish(signatureId)} />
       {showAttachments && exam && <ExamAttachmentsModal exam={exam} readOnly onClose={() => setShowAttachments(false)} />}
     </main>
   )

@@ -34,14 +34,14 @@ it('identifies an old text-only signature without fetching or inserting an image
   expect(html).not.toContain('<img')
 })
 
-it.each(['prescription', 'report'] as const)('keeps %s confirmation disabled until the signature loads', kind => {
-  const html = renderToStaticMarkup(<DocumentSignatureModal open kind={kind} busy={false} error=""
+it('keeps prescription confirmation disabled until the signature loads', () => {
+  const html = renderToStaticMarkup(<DocumentSignatureModal open busy={false} error=""
     patientName="Paciente de teste" onClose={() => {}} onSign={() => {}} />)
   expect(html).toContain('Carregando assinatura')
   expect(html).toContain('Paciente de teste')
   expect(html).toMatch(/<input [^>]*disabled/)
   expect(html).toMatch(/<button [^>]*disabled[^>]*>Assinar/)
-  expect(html).toContain(kind === 'prescription' ? 'nesta prescrição' : 'deste laudo')
+  expect(html).toContain('nesta prescrição')
 })
 
 it('submits the confirmed ID and protocol selection without sending the signature image from the browser', async () => {
