@@ -52,7 +52,7 @@ export const addHospitalAttachment = (id: string, file: File, version: number) =
 export const removeHospitalAttachment = (id: string, fileId: string, version: number) =>
   apiRequestJson<HospitalAttachmentState>(`/hospital/intakes/${id}/attachments/${fileId}?expectedVersion=${version}`, { method: 'DELETE' }, { authenticated: true })
 export const openHospitalAttachment = (id: string, fileId: string) =>
-  apiRequestJson<{ url: string; contentType: string }>(`/hospital/intakes/${id}/attachments/${fileId}/access`, {}, { authenticated: true })
+  apiRequestJson<{ url: string; contentType: string; downloadName?: string }>(`/hospital/intakes/${id}/attachments/${fileId}/access`, {}, { authenticated: true })
 export const listHospitalIntakes = () => apiRequestJson<HospitalIntake[]>('/hospital/intakes', {}, { authenticated: true })
 export interface ManualDeliveryReceipt { expected: number; validated: number; failed: number; intakeIds: string[] }
 export const getManualDeliveryReceipt = (unitId: string, deliveryId: string) =>

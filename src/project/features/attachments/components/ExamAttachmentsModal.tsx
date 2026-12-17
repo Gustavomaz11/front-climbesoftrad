@@ -11,7 +11,7 @@ import {
   type ExamAttachment,
 } from '../exam-attachments.types'
 import { AttachmentViewer } from './AttachmentViewer'
-import { downloadAttachment } from '../download-attachment'
+import { downloadExamAttachment } from '../download-attachment'
 import { attachmentActionLabel, canPreviewAttachment, visibleAttachments } from '../attachment-presentation'
 import { ExamAttachmentUpload } from './ExamAttachmentUpload'
 import { UploadSessionsList } from '../../uploads/components/UploadSessionsList'
@@ -78,7 +78,7 @@ export const ExamAttachmentsModal = ({
     try {
       const access = await openExamAttachment(examId, item.id)
       if (canPreviewAttachment(access.contentType)) setViewer(access)
-      else downloadAttachment(access.url, item.name)
+      else await downloadExamAttachment(access, item.name)
     } catch {
       setError(
         'Arquivo indisponível, sem autorização ou com integridade pendente. Atualize a lista e tente novamente.',

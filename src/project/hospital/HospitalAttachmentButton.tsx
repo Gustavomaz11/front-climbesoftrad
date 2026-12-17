@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button } from '../components/ui/Button'
 import { attachmentActionLabel, canPreviewAttachment } from '../features/attachments/attachment-presentation'
 import { AttachmentViewer } from '../features/attachments/components/AttachmentViewer'
-import { downloadAttachment } from '../features/attachments/download-attachment'
+import { downloadExamAttachment } from '../features/attachments/download-attachment'
 import { getHospitalResultAttachment } from '../features/reports/completed-report'
 import { openHospitalAttachment, type HospitalAttachment } from './hospital-api'
 
@@ -23,7 +23,7 @@ export function HospitalAttachmentButton({ intakeId, resultId, file, busy, onBus
         ? await getHospitalResultAttachment(resultId, file.id)
         : await openHospitalAttachment(intakeId, file.id)
       if (canPreviewAttachment(access.contentType)) setPreview(access)
-      else downloadAttachment(access.url, file.name)
+      else await downloadExamAttachment(access, file.name)
     } catch {
       onError('Não foi possível abrir o arquivo. Tente novamente.')
     } finally { onBusy(false) }

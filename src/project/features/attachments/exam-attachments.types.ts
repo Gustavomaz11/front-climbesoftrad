@@ -10,5 +10,6 @@ export interface ExamAttachment {
   authorName: string; name: string; contentType: string; sizeBytes: number; sha256: string
 }
 export interface AttachmentAccess {
+  downloadName?: string
   id: string; name: string; contentType: string; sizeBytes: number; url: string; expiresAt: string
 }

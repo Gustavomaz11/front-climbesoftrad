@@ -6,7 +6,8 @@ export type StudyTicket = (id: string) => Promise<{ url: string; path?: string }
 
 export async function downloadStudy(id: string, getTicket: StudyTicket = getStudyDownload) {
   const { path, url } = await getTicket(id)
-  downloadAttachment(path ? apiUrl(path) : url, 'estudo-dicom.zip')
+  // The authorized ZIP response supplies the patient filename through Content-Disposition.
+  downloadAttachment(path ? apiUrl(path) : url)
 }
 
 export function studyDownloadError(failure: unknown) {
