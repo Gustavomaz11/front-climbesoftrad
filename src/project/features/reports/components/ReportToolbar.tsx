@@ -31,7 +31,7 @@ interface ToolbarButtonProps {
 
 interface ReportToolbarProps {
   editor: Editor
-  saving: boolean
+  saving?: boolean
   uploadingImage: boolean
   zoom: number
   onSave: () => void

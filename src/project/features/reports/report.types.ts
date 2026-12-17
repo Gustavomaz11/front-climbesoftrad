@@ -5,6 +5,7 @@ export interface ReportExamSummary {
   companyId: string
   unitId: string
   unit: string
+  originUnitName?: string | null
   id: string
   patientName: string
   studyDescription: string

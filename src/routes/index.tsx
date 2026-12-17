@@ -17,7 +17,12 @@ const Login = () => {
   return status === 'authenticated' ? <Navigate to={routerLoginDestination(location.state)} replace /> : <LoginPage />
 }
 const Protected = () => <ProtectedRoute><Outlet /></ProtectedRoute>
-const Documents = () => <><div className="portal-chrome"><WorkspaceContextBar /></div><Outlet /></>
+const Documents = () => {
+  const { pathname } = useLocation()
+  const hasReportHeader = import.meta.env.VITE_PORTAL_KIND === 'sourad' &&
+    (pathname.startsWith('/reports/') || pathname.startsWith('/report-history/'))
+  return <>{!hasReportHeader && <div className="portal-chrome"><WorkspaceContextBar /></div>}<Outlet /></>
+}
 const reportRoutes: RouteObject[] = [
   { path:'/dashboard', lazy:async()=>({ Component:(await import('@/project/features/auth/AuthenticatedHome')).AuthenticatedHome }) },
   { path:'/my-queue', lazy:async()=>({ Component:(await import('@/project/features/auth/AuthenticatedHome')).MyQueuePage }) },

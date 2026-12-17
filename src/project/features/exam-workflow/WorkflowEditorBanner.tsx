@@ -12,10 +12,11 @@ interface Props {
   id: string
   status: WorkflowStatus | null
   canTakeOver?: boolean
+  alertsOnly?: boolean
   onChange: () => void
 }
 
-export const WorkflowEditorBanner = ({ id, status, canTakeOver, onChange }: Props) => {
+export const WorkflowEditorBanner = ({ id, status, canTakeOver, alertsOnly = false, onChange }: Props) => {
   const { user } = useAuthentication()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -43,9 +44,11 @@ export const WorkflowEditorBanner = ({ id, status, canTakeOver, onChange }: Prop
     }
   }
 
+  const historical = status?.workflowState === 'CANCELLED' || status?.archivedAt
+  if (alertsOnly && !locked && !takeover && !historical && !error) return null
   return <aside className="report-editor-chrome flex flex-wrap items-center gap-3 border-b bg-amber-500/10 px-6 py-3 text-sm">
-    <p>{status ? `Estado: ${workflowLabels[status.workflowState]}${status.archivedAt ? ' · Arquivado' : ''}` : 'Verificando situação operacional…'}</p>
-    {user?.role === 'DOCTOR' && status?.reportingUserId === user.id && <Link className="font-semibold underline" to="/my-queue">Exame na Minha fila</Link>}
+    {!alertsOnly && <p>{status ? `Estado: ${workflowLabels[status.workflowState]}${status.archivedAt ? ' · Arquivado' : ''}` : 'Verificando situação operacional…'}</p>}
+    {!alertsOnly && user?.role === 'DOCTOR' && status?.reportingUserId === user.id && <Link className="font-semibold underline" to="/my-queue">Exame na Minha fila</Link>}
     {locked && <p>Laudário aberto por {status?.editingUserName ?? 'outro médico'}. Edição exclusiva.</p>}
     {(takeover || force) && <>
       <label className="w-full max-w-xl">Justificativa obrigatória
@@ -57,7 +60,7 @@ export const WorkflowEditorBanner = ({ id, status, canTakeOver, onChange }: Prop
           {status?.releaseRequested ? 'Aguardando salvamento do médico…' : 'Solicitar encerramento forçado'}
         </Button>}
     </>}
-    {status?.workflowState === 'CANCELLED' || status?.archivedAt ? <p className="font-semibold">Consulta histórica. Gravação indisponível.</p> : null}
+    {historical ? <p className="font-semibold">Consulta histórica. Gravação indisponível.</p> : null}
     {error && <p role="alert" className="text-red-600 dark:text-red-400">{error}</p>}
   </aside>
 }

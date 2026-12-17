@@ -1,3 +1,225 @@
+.report-workspace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 16px;
+}
+
+.report-workspace-brand,
+.report-patient,
+.report-physician {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.report-workspace-brand {
+  flex: none;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+.report-patient {
+  flex: 1;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+}
+
+.report-physician {
+  max-width: 39%;
+  gap: 14px;
+}
+
+.report-physician button { height: 34px; font-size: 13px; }
+
+.report-formatting > div:first-child {
+  position: relative;
+  flex-wrap: nowrap;
+  max-width: 1152px;
+  margin-inline: auto;
+  padding-block: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border: 0;
+  box-shadow: none;
+}
+
+.report-formatting > div:first-child > * { flex-shrink: 0; }
+
+.report-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  align-items: start;
+  gap: 22px;
+  max-width: 1152px;
+  margin-inline: auto;
+  padding: 20px 16px 40px;
+}
+
+.report-workspace .report-editor-canvas {
+  min-width: 0;
+  position: relative;
+  overflow-x: auto;
+  container-type: inline-size;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 10%), 0 5px 20px rgb(0 0 0 / 4%);
+}
+
+.report-workspace .report-document {
+  width: min(850px, 100cqw);
+  overflow-wrap: anywhere;
+}
+
+.report-drop-notice {
+  position: absolute;
+  inset: 8px 8px auto;
+  z-index: 2;
+  padding: 10px;
+  color: white;
+  text-align: center;
+  background: #0369a1;
+  pointer-events: none;
+}
+
+.report-sidebar {
+  position: sticky;
+  top: 68px;
+  min-width: 0;
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.report-actions {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+}
+
+.report-actions > button,
+.report-actions > div > button {
+  width: 100%;
+  min-height: 40px;
+  height: auto;
+  justify-content: flex-start;
+  padding: 8px 12px;
+  gap: 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+
+.report-actions > .report-sign {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.report-completed-workspace .report-sidebar {
+  top: 20px;
+  max-height: calc(100dvh - 40px);
+}
+
+@media (min-width: 921px) {
+  .report-completed-workspace .report-workspace {
+    max-width: 1184px;
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+
+.report-delivery-status {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.report-lifecycle-sidebar {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.report-lifecycle-sidebar h2 { text-wrap: balance; }
+.report-lifecycle-sidebar :is(summary, button, li) { font-size: 13px; }
+.report-lifecycle-sidebar details { padding-top: 10px; border-top: 1px solid var(--border); }
+.report-lifecycle-sidebar li { min-width: 0; }
+.report-lifecycle-actions { display: grid; gap: 8px; }
+.report-lifecycle-actions:empty { display: none; }
+.report-lifecycle-actions button, .report-lifecycle-sidebar li button {
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: 8px;
+  white-space: normal;
+}
+
+.report-save-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 920px) {
+  .report-workspace-header { gap: 12px; }
+  .report-patient { gap: 6px; padding-left: 8px; }
+  .report-physician { flex-direction: column; align-items: flex-end; gap: 5px; }
+  .report-physician span { max-width: 100%; }
+  .report-workspace { gap: 12px; grid-template-columns: minmax(0, 1fr) 226px; padding: 12px; }
+  .report-actions { padding: 10px; }
+}
+
+@media (max-width: 759px) {
+  .report-workspace-header { flex-wrap: wrap; padding: 10px 12px; }
+  .report-workspace-brand { font-size: 14px; gap: 6px; }
+  .report-physician { max-width: calc(100% - 155px); }
+  .report-physician span { font-size: 12px; }
+  .report-physician button { height: 28px; font-size: 12px; }
+  .report-patient { order: 1; flex-basis: 100%; border: 0; padding-left: 0; }
+  .report-workspace { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .report-sidebar, .report-completed-workspace .report-sidebar {
+    position: static;
+    grid-row: 1;
+    max-height: none;
+    overflow: visible;
+  }
+  .report-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 8px;
+    gap: 6px;
+  }
+  .report-completed-workspace .report-actions > button:last-of-type:nth-child(odd) { grid-column: 1 / -1; }
+  .report-delivery-status { padding-top: 8px; font-size: 12px; }
+  .report-lifecycle-sidebar { margin-top: 8px; }
+  .report-actions > button,
+  .report-actions > div > button { min-width: 0; padding: 6px 8px; gap: 6px; font-size: 12px; }
+  .report-actions > .report-sign, .report-save-time { margin-top: 0; }
+  .report-save-time { border: 0; padding: 0; font-size: 11px; }
+}
+
+@media (max-width: 359px) {
+  html:has(.report-workspace-header),
+  body:has(.report-workspace-header),
+  #root:has(.report-workspace-header) { min-width: 0; }
+  .report-workspace-header { padding-inline: 8px; gap: 8px; }
+  .report-workspace-brand { gap: 4px; font-size: 13px; }
+  .report-physician { max-width: calc(100% - 136px); }
+  .report-physician button { padding-inline: 7px; gap: 5px; }
+}
+
 .report-document .ProseMirror {
   min-height: 930px;
   color: #172033;
@@ -191,6 +413,8 @@
 .report-print-denied { display: none; }
 
 @media print {
+  .report-workspace { display: block; max-width: none; padding: 0; }
+  .report-workspace .report-editor-canvas { container-type: normal; box-shadow: none; }
   html:not([data-report-print-authorized="true"]) .report-document { display: none !important; }
   html:not([data-report-print-authorized="true"]) .report-print-denied { display: block; color: black; }
   [data-slot="sidebar"], [data-slot="sidebar-container"], .portal-chrome, nav, header, footer { display: none !important; }

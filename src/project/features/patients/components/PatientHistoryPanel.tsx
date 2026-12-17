@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { History } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
+import { Modal } from '../../../components/ui/Modal'
 import { useAuthentication } from '../../auth/auth-context'
 import { hasPermission } from '../../auth/auth.types'
 import { PatientHistoryTable } from './PatientHistoryTable'
@@ -10,7 +12,7 @@ import {
   removeComparative,
 } from '../patients-api'
 import type { Comparative } from '../patient.types'
-export const PatientHistoryPanel = ({ examId }: { examId: string }) => {
+export const PatientHistoryPanel = ({ examId, asDialog = false }: { examId: string; asDialog?: boolean }) => {
   const { user } = useAuthentication()
   const [open, setOpen] = useState(false),
     [history, setHistory] = useState<Awaited<ReturnType<typeof examPatientHistory>> | null>(null),
@@ -63,13 +65,8 @@ export const PatientHistoryPanel = ({ examId }: { examId: string }) => {
       setBusy(false)
     }
   }
-  return (
-    <section className="report-editor-chrome border-b border-border bg-card p-4 print:hidden">
-      <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>
-        {open ? 'Ocultar histórico' : 'Histórico e comparativos'}
-      </Button>
-      {open ? (
-        <div className="mx-auto mt-4 max-w-5xl space-y-4">
+  const content = open ? (
+        <div className="mx-auto max-w-5xl space-y-4">
           {error ? (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
               {error}
@@ -130,7 +127,18 @@ export const PatientHistoryPanel = ({ examId }: { examId: string }) => {
             <p className="text-sm text-muted-foreground">Consultando histórico...</p>
           )}
         </div>
-      ) : null}
+  ) : null
+  if (asDialog) return <>
+    <Button variant="outline" size="sm" aria-haspopup="dialog" onClick={() => setOpen(true)}
+      leftIcon={<History size={16} aria-hidden="true" />}>Histórico e comparativos</Button>
+    <Modal open={open} onClose={() => setOpen(false)} title="Histórico e comparativos" size="xl">{content}</Modal>
+  </>
+  return (
+    <section className="report-editor-chrome space-y-4 border-b border-border bg-card p-4 print:hidden">
+      <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>
+        {open ? 'Ocultar histórico' : 'Histórico e comparativos'}
+      </Button>
+      {content}
     </section>
   )
 }
