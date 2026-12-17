@@ -10,7 +10,7 @@ export interface ManualHospitalDelivery {
   phase: ImportPhase
   receipt?: ManualDeliveryReceipt
 }
-export type HospitalStudyRow = Pick<HospitalIntake, 'id' | 'unitId' | 'studyUid' | 'fields' | 'fileCount' | 'status' | 'receipt' | 'priorExamRequest'> & {
+export type HospitalStudyRow = Pick<HospitalIntake, 'id' | 'unitId' | 'studyUid' | 'fields' | 'fileCount' | 'status' | 'receipt' | 'priorExamRequest' | 'report'> & {
   preparation?: ImportPhase | 'failed'
   failedDeliveryId?: string
 }

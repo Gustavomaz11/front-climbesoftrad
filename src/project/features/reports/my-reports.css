@@ -1,0 +1,33 @@
+.my-reports { container: my-reports / inline-size; }
+
+.my-report-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 0.85fr 1fr 150px;
+  gap: 18px;
+  padding: 14px 18px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.my-report-caption { display: none; }
+
+@container my-reports (width < 860px) {
+  .my-report-grid {
+    grid-template-columns: 1.25fr 1fr;
+    align-items: start;
+    gap: 12px 20px;
+  }
+  .my-report-head { display: none; }
+  .my-report-caption {
+    display: block;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    margin-bottom: 3px;
+  }
+  .my-report-actions { grid-column: 1 / -1; }
+}
+
+@container my-reports (width < 460px) {
+  .my-report-grid { grid-template-columns: 1fr; }
+  .my-report-actions { justify-content: start; }
+}

@@ -31,6 +31,12 @@ describe('Reporting navigation access', () => {
   it('keeps reporting, overview and patients available for the platform administrator', () => {
     expect(portalNavigation(user([], 'ADMIN')).map(item => item.to)).toEqual(['/overview', '/dashboard', '/patients'])
   })
+  it('restricts Meus laudos to doctors with both report and exam access', () => {
+    const permissions = ['reports.view', 'exams.view']
+    expect(portalNavigation(user(permissions, 'DOCTOR')).map(item => item.to)).toContain('/my-reports')
+    expect(portalNavigation(user(['reports.view'], 'DOCTOR')).map(item => item.to)).not.toContain('/my-reports')
+    expect(portalNavigation(user(permissions, 'ADMIN')).map(item => item.to)).not.toContain('/my-reports')
+  })
   it('exposes the personal queue only to doctors with exam access', () => {
     expect(portalNavigation(user(['exams.view'], 'DOCTOR')).map(item => item.to)).toEqual(['/overview', '/dashboard', '/my-queue'])
     expect(portalNavigation(user(['exams.view'])).some(item => item.to === '/my-queue')).toBe(false)

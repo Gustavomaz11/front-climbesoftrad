@@ -1,10 +1,21 @@
+import type { WorkflowState } from '../features/exam-workflow/workflow.types'
 import { apiRequestJson, HttpResponseError } from '../features/auth/auth-http-client'
 export type HospitalFields = Record<string, string | number | null>
 export interface HospitalAttachment { id: string; name: string; contentType?: string; sizeBytes: number; sent: boolean }
 export interface HospitalAttachmentState { version: number; attachments: HospitalAttachment[] }
 export interface PriorExamRequest { id: string; requestedAt: string; physicianName: string; observation: string; files: HospitalAttachment[] }
 
+export interface HospitalReport {
+  workflowState: WorkflowState
+  physicianName: string | null
+  startedAt: string | null
+  deliveredAt: string | null
+  resultId: string | null
+  version: number | null
+}
+
 export interface HospitalIntake {
+  report?: HospitalReport | null
   id: string
   unitId: string
   studyUid: string

@@ -57,7 +57,12 @@ export const useHospitalInbox = () => {
           return [{ ...batch, receipt }]
         }))
         setError(checks.some(check => !check.receipt) ? 'A consulta da validação será repetida assim que a conexão estiver disponível.' : '')
-        setSelected(current => current && available.find(row => row.id === current.id)?.status === 'RECEIVING' ? null : current)
+        setSelected(current => {
+          if (!current) return null
+          const updated = available.find(row => row.id === current.id)
+          if (updated?.status === 'RECEIVING') return null
+          return updated && current.status === 'SUBMITTED' ? { ...current, report: updated.report } : current
+        })
       } catch {
         if (active) setError('Não foi possível atualizar os estudos. Verifique sua conexão.')
       } finally {
@@ -88,6 +93,6 @@ export const useHospitalInbox = () => {
     } catch { setError('Não foi possível abrir a conferência. Aguarde o recebimento completo e atualize a lista.') }
   }
   const visible = rows.filter(row => (tab === 'SUBMITTED' ? row.status === 'SUBMITTED' : needsHospitalReview(row)) &&
-    [row.fields.patientName, row.fields.studyDescription, row.fields.accessionNumber, row.studyUid].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
+    [row.fields.patientName, row.fields.studyDescription, row.fields.accessionNumber, row.studyUid, row.report?.physicianName].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
   return { user, rows, selected, setSelected, error, notice, setNotice, search, setSearch, tab, setTab, loading, canView, canSubmit, refresh, open, visible, startManual, markManual, discardManual }
 }

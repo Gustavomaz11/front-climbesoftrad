@@ -1,3 +1,4 @@
+import { HospitalReportProgress } from './HospitalReportProgress'
 import { Input as SurfaceInput } from '@/components/ui/input'
 import { NativeSelect as SurfaceNativeSelect } from '@/components/ui/native-select'
 import { useState, type FormEvent } from 'react'
@@ -56,10 +57,15 @@ export const HospitalReviewForm = ({ intake, canSubmit, onClose, onDone }: {
         <div className="mt-4 flex justify-end border-t pt-4"><Button variant="outline" disabled={busy} onClick={() => setTab('exam')}>Voltar aos dados do exame</Button></div>
       </TabsContent>
       <TabsContent value="exam">
-      <p className="mt-3 text-sm text-muted-foreground">Os campos disponíveis foram preenchidos a partir do DICOM. Confira a identificação do paciente e complete os campos obrigatórios.</p>
+      {intake.status === 'SUBMITTED' ? intake.report && (
+        <section className="mt-3 space-y-2 rounded-lg border bg-muted/40 p-4">
+          <h3 className="text-sm font-semibold">Situação do laudo</h3>
+          <HospitalReportProgress report={intake.report} unitId={intake.unitId} details />
+        </section>
+      ) : <p className="mt-3 text-sm text-muted-foreground">Os campos disponíveis foram preenchidos a partir do DICOM. Confira a identificação do paciente e complete os campos obrigatórios.</p>}
       {intake.status !== 'RECEIVING' && <HospitalDicomPreview intakeId={intake.id} />}
       <div className={`mt-4 rounded-lg p-3 text-sm ${intake.destination ? 'bg-muted text-cyan-900' : 'bg-amber-500/10 text-amber-900'}`}>
-        {intake.destination ? <><span className="font-bold">Destinatário do envio: ClimbeSoftRad</span><p className="mt-1">Central: {intake.destination.companyName} · Hospital: {intake.destination.unitName}. O estudo fica no hospital até a confirmação do envio.</p></>
+        {intake.destination ? <><span className="font-bold">Destinatário do envio: ClimbeSoftRad</span><p className="mt-1">Central: {intake.destination.companyName} · Hospital: {intake.destination.unitName}. {intake.status === 'DRAFT' && 'O estudo fica no hospital até a confirmação do envio.'}</p></>
           : 'O encaminhamento desta unidade ainda não está configurado. A administração deve definir a empresa destinatária antes do envio.'}
       </div>
       {intake.issues.length > 0 && <div className="mt-4 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-900">

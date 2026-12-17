@@ -1,3 +1,4 @@
+import { HospitalReportStatus } from './HospitalReportProgress'
 import { Table as SurfaceTable, TableHeader as SurfaceTableHeader, TableRow as SurfaceTableRow, TableHead as SurfaceTableHead, TableBody as SurfaceTableBody, TableCell as SurfaceTableCell } from '@/components/ui/table'
 import { Input as SurfaceInput } from '@/components/ui/input'
 import { Card as SurfaceCard } from '@/components/ui/card'
@@ -57,7 +58,7 @@ export const HospitalResults = () => {
     }
   }, [])
   const visible = items.filter((item) =>
-    `${item.exam.patientName} ${item.exam.studyDescription}`
+    `${item.exam.patientName} ${item.exam.studyDescription} ${item.physician.name}`
       .toLocaleLowerCase('pt-BR')
       .includes(search.toLocaleLowerCase('pt-BR')),
   )
@@ -74,7 +75,7 @@ export const HospitalResults = () => {
           aria-label="Buscar laudo recebido"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar paciente ou exame…"
+          placeholder="Paciente, exame ou médico…"
           className="rounded-lg border px-3 py-2 text-sm"
         />
       </div>
@@ -87,7 +88,7 @@ export const HospitalResults = () => {
         <SurfaceTable className="w-full text-left text-sm">
           <SurfaceTableHeader className="bg-muted text-xs uppercase text-muted-foreground">
             <SurfaceTableRow>
-              {['Paciente', 'Exame', 'Médico', 'Documentos', 'Recebido em', 'Ação'].map((label) => (
+              {['Paciente', 'Exame', 'Médico que assinou', 'Documentos', 'Recebido em', 'Ação'].map((label) => (
                 <SurfaceTableHead key={label} className="px-5 py-4">
                   {label}
                 </SurfaceTableHead>
@@ -97,18 +98,19 @@ export const HospitalResults = () => {
           <SurfaceTableBody className="divide-y">
             {visible.map((item) => (
               <SurfaceTableRow key={item.id}>
-                <SurfaceTableCell className="px-5 py-4 font-semibold">{item.exam.patientName}</SurfaceTableCell>
-                <SurfaceTableCell className="px-5 py-4">
-                  {item.exam.modality} · {item.exam.studyDescription}
+                <SurfaceTableCell className="min-w-36 max-w-56 px-4 py-4 font-semibold whitespace-normal wrap-anywhere">{item.exam.patientName}</SurfaceTableCell>
+                <SurfaceTableCell className="min-w-48 max-w-72 px-4 py-4 whitespace-normal wrap-anywhere">
+                  <p>{item.exam.modality} · {item.exam.studyDescription}</p>
+                  {item.workflowState && <div className="mt-2"><HospitalReportStatus state={item.workflowState} /></div>}
                 </SurfaceTableCell>
-                <SurfaceTableCell className="px-5 py-4">
+                <SurfaceTableCell className="min-w-36 max-w-56 px-4 py-4 whitespace-normal">
                   {item.physician.name}
                   <p className="text-xs text-muted-foreground">CRM {item.physician.crm}</p>
                 </SurfaceTableCell>
                 <SurfaceTableCell className="px-5 py-4">
                   <ReceivedDocuments hasPrescription={item.hasPrescription} attachmentCount={item.attachmentCount} />
                 </SurfaceTableCell>
-                <SurfaceTableCell className="px-5 py-4">{new Date(item.sentAt!).toLocaleString('pt-BR')}</SurfaceTableCell>
+                <SurfaceTableCell className="min-w-28 px-4 py-4 whitespace-normal">{new Date(item.sentAt!).toLocaleString('pt-BR')}</SurfaceTableCell>
                 <SurfaceTableCell className="px-5 py-4">
                   <Link
                     className="font-semibold text-foreground underline underline-offset-4"
