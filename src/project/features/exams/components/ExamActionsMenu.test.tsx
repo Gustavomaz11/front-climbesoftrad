@@ -30,3 +30,30 @@ it('hides unavailable requests, counters without files and actions without permi
   const restricted = menu(['exams.view', 'exams.viewer.open'])
   expect(restricted).not.toMatch(/Baixar Exame|Exames Anteriores|Documentos do Exame/)
 })
+
+it('places the DICOM and report buttons before the menu without repeating them inside', () => {
+  const html = menu(['exams.view', 'attachments.view', 'reports.view', 'prescriptions.view'])
+  const [row, dropdown] = html.split('<section')
+  expect(row).toMatch(/aria-label="Baixar Exame de Paciente de teste".*aria-label="Abrir laudário de Paciente de teste".*aria-label="Ações do exame de Paciente de teste"/)
+  expect(dropdown).toContain('Prescrição Médica')
+  expect(dropdown).not.toMatch(/Baixar Exame|Abrir laudário/)
+})
+
+it('disables unavailable downloads and keeps prior reports read-only', () => {
+  const renderPrior = (signed: boolean) => renderToStaticMarkup(
+    <ExamActionsMenu patientName="Teste" permissions={['exams.view', 'attachments.view', 'reports.view']}
+      isPriorExam hasSignedReport={signed} hasImages={false} commentCount={0} onAction={() => {}} />,
+  )
+  const prior = renderPrior(true)
+  expect(prior).toMatch(/<button[^>]*aria-label="Baixar Exame de Teste"[^>]*disabled/)
+  expect(prior).toContain('Consultar laudo anterior de Teste')
+  expect(prior).not.toContain('Abrir laudário')
+  expect(renderPrior(false)).not.toMatch(/Consultar laudo anterior|Abrir laudário/)
+})
+
+it('offers only the permitted shortcuts and hides an empty menu', () => {
+  const report = menu(['reports.view'])
+  expect(report).toContain('Abrir laudário')
+  expect(report).not.toMatch(/Baixar Exame|Ações do exame/)
+  expect(menu(['exams.view', 'attachments.view'])).not.toContain('Abrir laudário')
+})

@@ -1,0 +1,85 @@
+.exam-dashboard {
+  container: exam-dashboard / inline-size;
+}
+
+.exam-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.exam-overview [data-slot="card"] { padding-block: 14px; }
+.exam-overview [data-slot="card-content"] { gap: 6px; padding-inline: 14px; }
+.exam-overview [data-slot="card-content"] > span { width: 32px; height: 32px; }
+.exam-overview p + p { margin-top: 5px; }
+.exam-overview p:nth-child(2) { font-size: 24px; }
+
+.exam-filters {
+  display: grid;
+  grid-template-areas: "queue state patient date period";
+  grid-template-columns: 1fr 1.1fr 1.35fr minmax(150px, 0.9fr) auto;
+  gap: 12px;
+  align-items: end;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.exam-filters.is-personal {
+  grid-template-areas: "state patient date period";
+  grid-template-columns: 1.1fr 1.5fr minmax(150px, 0.9fr) auto;
+}
+
+.exam-filters > * { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.exam-filter-queue { grid-area: queue; }
+.exam-filter-state { grid-area: state; }
+.exam-filter-patient { grid-area: patient; }
+.exam-filter-date { grid-area: date; }
+.exam-filter-period { grid-area: period; }
+
+.exam-filters :is(select, input) {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--foreground);
+}
+
+@container exam-dashboard (min-width: 970px) and (max-width: 1119px) {
+  .exam-filter-period button:last-child span { display: none; }
+}
+
+@container exam-dashboard (max-width: 969px) {
+  .exam-filters,
+  .exam-filters.is-personal {
+    grid-template-areas: "queue state patient" "date period period";
+    grid-template-columns: minmax(150px, 1fr) 1fr 1.2fr;
+  }
+  .exam-filters.is-personal { grid-template-areas: "state patient patient" "date period period"; }
+}
+
+@container exam-dashboard (max-width: 759px) {
+  .exam-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+
+@container exam-dashboard (max-width: 575px) {
+  .exam-overview [data-slot="card-content"] > span { display: none; }
+  .exam-overview [data-slot="card-content"] { padding-inline: 10px; }
+  .exam-overview [data-slot="card"] { padding-block: 10px; }
+  .exam-filters,
+  .exam-filters.is-personal {
+    grid-template-areas: "queue state" "patient date" "period period";
+    grid-template-columns: 1fr minmax(142px, 1fr);
+    gap: 10px;
+  }
+  .exam-filters.is-personal { grid-template-areas: "state state" "patient date" "period period"; }
+}
+
+@container exam-dashboard (max-width: 415px) {
+  .exam-filters {
+    grid-template-areas: "queue state" "patient patient" "date date" "period period";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .exam-filters.is-personal { grid-template-areas: "state state" "patient patient" "date date" "period period"; }
+  .exam-filter-period button:last-child span { display: none; }
+}

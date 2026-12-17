@@ -1,0 +1,161 @@
+/* The queue shares space with a collapsible sidebar. Size it by the space it gets. */
+.exam-queue {
+  container: exams / inline-size;
+}
+
+.exam-table {
+  --actions-width: 144px;
+  --cell-padding: 12px;
+}
+
+.exam-table :is(th, td) {
+  padding-inline: var(--cell-padding);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+@container exams (min-width: 760px) {
+  .exam-table :is(th, td):first-child { padding-left: 18px; }
+}
+
+.exam-table thead th {
+  height: 40px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.exam-table tbody td {
+  padding-block: 11px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.exam-table th.exam-patient { width: 17%; }
+.exam-table th.exam-study { width: 21%; }
+.exam-table th.exam-modality { width: 108px; }
+.exam-table th.exam-date { width: 106px; }
+.exam-table th.exam-priority { width: 108px; }
+.exam-table th.exam-actions { width: var(--actions-width); }
+.exam-table :is(.exam-modality, .exam-priority, .exam-actions) { text-align: center; }
+.exam-table :is(.exam-modality-inline, .exam-unit-inline, .exam-priority-inline) { display: none; }
+
+.exam-table .exam-secondary,
+.exam-table .exam-warning {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.exam-table .exam-warning {
+  margin-top: 4px;
+  color: light-dark(#985000, #ffc267);
+  font-weight: 500;
+}
+
+.exam-table .exam-modality-badge,
+.exam-table .exam-priority-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.exam-table .exam-modality-badge {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--muted);
+  color: var(--foreground);
+  letter-spacing: 0.02em;
+}
+
+.exam-table .exam-shortcut-label { display: none; }
+
+@container exams (min-width: 1480px) {
+  .exam-table { --actions-width: 244px; }
+  .exam-table .exam-shortcut { width: auto; padding-inline: 10px; }
+  .exam-table .exam-shortcut-label { display: inline; }
+}
+
+@container exams (max-width: 1239px) {
+  .exam-table { --cell-padding: 10px; --actions-width: 136px; }
+  .exam-table th.exam-patient { width: 20%; }
+  .exam-table th.exam-study { width: 25%; }
+  .exam-table th.exam-date { width: auto; }
+  .exam-table :is(.exam-modality, .exam-unit) { display: none; }
+  .exam-table .exam-modality-inline { display: inline-flex; }
+  .exam-table .exam-unit-inline { display: revert; }
+}
+
+@container exams (max-width: 949px) {
+  .exam-table { --cell-padding: 8px; --actions-width: 128px; }
+  .exam-table th.exam-study { width: 24%; }
+  .exam-table .exam-priority { display: none; }
+  .exam-table .exam-priority-inline { display: block; }
+}
+
+/* Keep a single set of row actions and the same data on narrow screens. */
+@container exams (max-width: 759px) {
+  .exam-table,
+  .exam-table tbody { display: block; }
+  .exam-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .exam-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "patient priority"
+      "study study"
+      "date date"
+      "status actions";
+    align-items: start;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .exam-table tbody tr td { padding: 0; min-width: 0; }
+  .exam-table .exam-patient { grid-area: patient; }
+  .exam-table .exam-study { grid-area: study; }
+  .exam-table .exam-date { grid-area: date; }
+  .exam-table .exam-status { grid-area: status; align-self: center; }
+  .exam-table .exam-priority { display: block; grid-area: priority; text-align: right; }
+  .exam-table .exam-priority-inline { display: none; }
+  .exam-table .exam-actions { grid-area: actions; align-self: center; justify-self: end; padding-right: 4px; }
+  .exam-table .exam-study > div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .exam-table .exam-study > div > * { margin: 0; min-width: 0; }
+  .exam-table .exam-study > div > p:first-child { width: 100%; }
+  .exam-table .exam-date time { display: inline-flex; margin-right: 10px; }
+  .exam-table .exam-date .exam-unit-inline { display: inline; }
+  .exam-table .exam-actions [data-slot="button"] { width: 36px; height: 36px; }
+}
+
+@container exams (min-width: 540px) and (max-width: 759px) {
+  .exam-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+    grid-template-areas:
+      "patient study priority"
+      "date status actions";
+    column-gap: 20px;
+  }
+  .exam-table .exam-date .exam-unit-inline { display: block; }
+}
+
+@container exams (max-width: 359px) {
+  .exam-table tbody tr {
+    grid-template-areas: "patient priority" "study study" "date date" "status status" "actions actions";
+  }
+  .exam-table .exam-actions { width: 100%; }
+  .exam-table .exam-action-group { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+}

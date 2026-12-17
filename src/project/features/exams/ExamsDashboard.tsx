@@ -23,6 +23,7 @@ import { ExamsTable } from './components/ExamsTable'
 import { SendReportModal } from '../reports/SendReportModal'
 import { RequestPriorExamsModal } from './components/RequestPriorExamsModal'
 import { downloadStudy, studyDownloadError } from '../dicom/download-study'
+import './exams-dashboard.css'
 
 interface ExamsDashboardProps {
   user: AuthenticatedUser
@@ -166,9 +167,9 @@ export const ExamsDashboard = ({ user, personal = false }: ExamsDashboardProps) 
       <div className="min-w-0 flex-1">
 
 
-        <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">
-          <PageHeading eyebrow="Central de laudos" title={personal ? 'Minha fila' : 'Fila de exames'} description={personal ? 'Exames que você iniciou a laudar. Eles permanecem aqui até o envio do resultado ao hospital.' : user.role === 'DOCTOR' ? 'Exames disponíveis. Ao iniciar a elaboração no laudário, o exame será movido automaticamente para Minha fila.' : 'Consulte os estudos recebidos, elabore os laudos e encaminhe os resultados aos hospitais.'} actions={!personal && hasPermission(user,'exams.create') ? <Button onClick={() => setCreateModalOpen(true)} leftIcon={<Plus size={16} />}>Adicionar exame</Button> : undefined} />
-          <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <main className="exam-dashboard mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">
+          <PageHeading eyebrow="Central de laudos" title={personal ? 'Minha fila' : 'Fila de exames'} description={personal ? 'Exames sob sua responsabilidade. Após a assinatura, consulte o histórico em Meus laudos.' : user.role === 'DOCTOR' ? 'Ao abrir o laudário de um exame disponível, você assume o exame e ele passa para Minha fila.' : 'Consulte os estudos recebidos, elabore os laudos e encaminhe os resultados aos hospitais.'} actions={!personal && hasPermission(user,'exams.create') ? <Button onClick={() => setCreateModalOpen(true)} leftIcon={<Plus size={16} />}>Adicionar exame</Button> : undefined} />
+          <div className="exam-overview">
             <StatCard label="Exames encontrados" value={total} icon={FilePlus2} loading={loading} hint="Conforme os filtros selecionados" />
             <StatCard label="Em elaboração" value={exams.filter(exam => exam.workflowState === 'IN_PROGRESS').length} icon={Clock3} tone="blue" loading={loading} hint="Exames desta página" />
             <StatCard label="Laudos finalizados" value={exams.filter(exam => exam.reportCompletionId).length} icon={FileCheck2} tone="violet" loading={loading} hint="Exames desta página" />

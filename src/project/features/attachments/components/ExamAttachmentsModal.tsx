@@ -15,6 +15,8 @@ import { downloadAttachment } from '../download-attachment'
 import { attachmentActionLabel, canPreviewAttachment, visibleAttachments } from '../attachment-presentation'
 import { ExamAttachmentUpload } from './ExamAttachmentUpload'
 import { UploadSessionsList } from '../../uploads/components/UploadSessionsList'
+import { PriorStudyList } from '../../exams/components/PriorStudyList'
+import { usePriorStudies } from '../../exams/use-prior-studies'
 
 export const ExamAttachmentsModal = ({
   exam,
@@ -43,8 +45,12 @@ export const ExamAttachmentsModal = ({
   const canUpload = !prior && !readOnly && workflow.mutable && Boolean(user && hasPermission(user, 'attachments.upload'))
   const canRevalidate = !prior && !readOnly && !workflow.value?.isPriorExam && Boolean(user && hasPermission(user, 'documents.validation.manage'))
   const visible = visibleAttachments(items, prior, versions)
-  const priorCount = items.filter(item => item.current && item.priorExamRequestId).length
   const examId = exam?.id
+  const canSeeStudies = Boolean(canView && user && hasPermission(user, 'exams.view') &&
+    hasPermission(user, 'patients.view') && (prior || (!section && readOnly)))
+  const studies = usePriorStudies(canSeeStudies ? examId : undefined, reload)
+  const priorFiles = items.filter(item => item.current && item.priorExamRequestId && item.available !== false)
+  const priorCount = priorFiles.length + (studies.history?.items.length ?? 0)
   useEffect(() => {
     if (!examId || !canView) return
     let active = true
@@ -86,15 +92,15 @@ export const ExamAttachmentsModal = ({
       <Modal
         open={Boolean(exam)}
         title={prior ? 'Exames Anteriores' : 'Documentos do Exame'}
-        description={exam?.patientName}
+        description={prior && studies.history ? undefined : exam?.patientName}
         size="lg"
         dismissible={!busy && !uploadBusy && !viewer}
         onClose={onClose}
       >
         <div className="space-y-4">
-          {!section && readOnly && (priorCount > 0 || prior) && <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant={prior ? 'outline' : 'primary'} onClick={() => setPrior(false)}>Documentos do Exame</Button>
-            <Button size="sm" variant={prior ? 'primary' : 'outline'} onClick={() => setPrior(true)}>Exames Anteriores ({priorCount})</Button>
+          {!section && readOnly && (priorCount > 0 || prior || studies.failed) && <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy} variant={prior ? 'outline' : 'primary'} onClick={() => setPrior(false)}>Documentos do Exame</Button>
+            <Button size="sm" disabled={busy} variant={prior ? 'primary' : 'outline'} onClick={() => setPrior(true)}>Exames Anteriores ({priorCount})</Button>
           </div>}
           {canUpload && examId && exam ? (
             <>
@@ -115,7 +121,7 @@ export const ExamAttachmentsModal = ({
             </>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold text-foreground">{prior ? 'Arquivos enviados pelo hospital' : 'Arquivos anexados'}</h2>
+            <h2 className="font-bold text-foreground">{prior ? 'Histórico do paciente' : 'Arquivos anexados'}</h2>
             {canView ? (
               <div className="flex flex-wrap gap-2">
                 {!prior && <Button size="sm" variant="ghost" onClick={() => setVersions(!versions)}>
@@ -124,7 +130,7 @@ export const ExamAttachmentsModal = ({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={loading || uploadBusy}
+                  disabled={loading || uploadBusy || busy}
                   onClick={() => {
                     setLoading(true)
                     setReload((value) => value + 1)
@@ -135,6 +141,14 @@ export const ExamAttachmentsModal = ({
               </div>
             ) : null}
           </div>
+          {prior && canSeeStudies && (studies.failed ? (
+            <p role="alert" className="text-sm text-destructive">Não foi possível consultar os estudos da Central. Atualize para tentar novamente.</p>
+          ) : studies.history ? (
+            <PriorStudyList history={studies.history} busy={busy} setBusy={setBusy} />
+          ) : <p role="status" className="text-sm text-muted-foreground">Buscando estudos anteriores…</p>)}
+          {prior && <h2 className="border-t pt-4 text-sm font-semibold text-foreground">
+            Arquivos enviados pelo hospital{!loading && !error && ` (${priorFiles.length})`}
+          </h2>}
           {error ? (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
               {error}
@@ -173,7 +187,7 @@ export const ExamAttachmentsModal = ({
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={busy || uploadBusy || item.validationStatus !== 'APPROVED'}
+                          disabled={busy || uploadBusy || item.validationStatus !== 'APPROVED' || item.available === false}
                           onClick={() => void open(item)}
                         >
                           {attachmentActionLabel(item)}

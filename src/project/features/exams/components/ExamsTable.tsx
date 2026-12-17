@@ -1,10 +1,13 @@
 import { Table as SurfaceTable, TableHeader as SurfaceTableHeader, TableRow as SurfaceTableRow, TableHead as SurfaceTableHead, TableBody as SurfaceTableBody, TableCell as SurfaceTableCell } from '@/components/ui/table'
 import { Card as SurfaceCard } from '@/components/ui/card'
-import { ChevronLeft, ChevronRight, ClipboardList, LoaderCircle } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { ChevronLeft, ChevronRight, ClipboardList, Images, LoaderCircle, UserRound } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import type { Exam, ExamPriority } from '../exam.types'
+import { examReportAction } from '../exam-report-action'
 import { ExamActionsMenu } from './ExamActionsMenu'
 import { workflowLabels } from '../../exam-workflow/workflow.types'
+import './exams-table.css'
 
 interface ExamsTableProps {
   exams: Exam[]
@@ -27,10 +30,18 @@ const priorityLabels: Record<ExamPriority, string> = {
   ROTINA: 'Rotina',
 }
 
-const formatDateTime = (value: string) =>
-  new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(
-    new Date(value),
-  )
+const priorityTone: Record<ExamPriority, string> = {
+  ROTINA: 'bg-muted text-muted-foreground',
+  PRIORITARIA: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  ALTA: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+  URGENTE: 'bg-orange-500/10 text-orange-700 dark:text-orange-300',
+  IMEDIATA: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+  EMERGENCIA: 'bg-red-500/10 text-red-700 dark:text-red-300',
+}
+
+const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+const timeFormat = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
+const signedStates = ['SIGNED', 'RESIGNED', 'REVALIDATED']
 
 const calculateAge = (birthDate: string) => {
   const birth = new Date(`${birthDate}T12:00:00`)
@@ -38,6 +49,52 @@ const calculateAge = (birthDate: string) => {
   let age = today.getFullYear() - birth.getFullYear()
   if (today < new Date(today.getFullYear(), birth.getMonth(), birth.getDate())) age -= 1
   return age
+}
+
+function ExamStatus({ exam }: { exam: Exam }) {
+  const state = exam.workflowState
+  const label = state === 'RECALLED'
+    ? exam.recallPurpose === 'COMPLEMENT' ? 'Reconvocar para complementar' : 'Reconvocar para corrigir'
+    : workflowLabels[state] ?? 'A preparar'
+  const signed = exam.reportCompletionId && signedStates.includes(state)
+  const tone = signed ? 'bg-emerald-500' : state === 'IN_PROGRESS' ? 'bg-sky-500'
+    : ['PENDING', 'RECALLED', 'REVIEW'].includes(state) ? 'bg-amber-500' : 'bg-muted-foreground/70'
+
+  return <>
+    <p className="flex items-start gap-2 font-semibold text-foreground">
+      <span aria-hidden="true" className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', tone)} />
+      <span>{label}{exam.archivedAt && ' · Arquivado'}</span>
+    </p>
+    {!exam.isPriorExam && <div className="exam-secondary mt-1">
+      {signed ? (
+        <span className={exam.reportSentAt ? 'text-emerald-700 dark:text-emerald-400' : undefined}>
+          {exam.reportSentAt ? 'Disponível no Hospital' : exam.reportHasOrigin ? 'Pronto para envio' : 'Sem hospital de origem vinculado'}
+        </span>
+      ) : exam.reportingUserName ? (
+        <span className="flex items-start gap-1.5" title={`Responsável: ${exam.reportingUserName}`}>
+          <UserRound aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span><span className="sr-only">Responsável: </span>{exam.reportingUserName}</span>
+        </span>
+      ) : exam.preparedAt ? 'Preparação completa' : 'Preparação opcional'}
+    </div>}
+  </>
+}
+
+function ImageSummary({ exam }: { exam: Exam }) {
+  const series = exam.imageSeriesCount ?? 0
+  const instances = exam.imageInstanceCount ?? 0
+  const receiving = exam.imageStatus === 'RECEIVING'
+  const available = exam.imageStatus === 'RECEIVED' || instances > 0
+  const state = receiving ? 'Recebendo imagens' : available ? 'Imagens recebidas' : 'Sem imagens'
+  return <p className="exam-secondary flex items-start gap-1.5" title={state}>
+    <Images className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+    <span>
+      {available && !receiving ? <span className="sr-only">{state}. </span> : state}
+      {(available || receiving) && <>
+        {receiving && ' · '}{series} {series === 1 ? 'série' : 'séries'} · {instances} {instances === 1 ? 'instância' : 'instâncias'}
+      </>}
+    </span>
+  </p>
 }
 
 export const ExamsTable = ({
@@ -54,120 +111,95 @@ export const ExamsTable = ({
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <SurfaceCard className="overflow-visible rounded-2xl border border-border bg-card shadow-sm gap-0 py-0 ring-0">
-      <div className="flex items-center justify-between border-b border-border px-5 py-4">
-        <div>
-          <h2 className="font-bold text-foreground">Exames realizados</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {total} {total === 1 ? 'registro encontrado' : 'registros encontrados'}
-          </p>
+    <SurfaceCard className="exam-queue min-w-0 gap-0 overflow-visible rounded-xl border border-border bg-card py-0 shadow-none ring-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h2 className="text-base font-semibold tracking-tight text-foreground">Exames realizados</h2>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
+          {loading && <LoaderCircle className="size-4 animate-spin" aria-label="Carregando exames" />}
+          {total} {total === 1 ? 'registro encontrado' : 'registros encontrados'}
         </div>
-        {loading ? (
-          <LoaderCircle
-            className="animate-spin text-brand-700"
-            size={20}
-            aria-label="Carregando exames"
-          />
-        ) : null}
       </div>
-
-      <div className="overflow-x-auto">
-        <SurfaceTable className="w-full min-w-[920px] border-collapse text-left">
-          <SurfaceTableHeader>
-            <SurfaceTableRow className="border-b border-border bg-muted/80 text-[0.68rem] font-bold tracking-[0.08em] text-muted-foreground uppercase">
-              <SurfaceTableHead className="px-5 py-3.5">Paciente</SurfaceTableHead>
-              <SurfaceTableHead className="px-4 py-3.5">Estudo</SurfaceTableHead>
-              <SurfaceTableHead className="px-4 py-3.5">Modalidade</SurfaceTableHead>
-              <SurfaceTableHead className="px-4 py-3.5">Data do exame</SurfaceTableHead>
-              <SurfaceTableHead className="px-4 py-3.5">Unidade</SurfaceTableHead>
-              <SurfaceTableHead className="px-4 py-3.5">Prioridade</SurfaceTableHead>
-              <SurfaceTableHead className="px-4 py-3.5">Status</SurfaceTableHead>
-              <SurfaceTableHead className="px-5 py-3.5 text-right">Ações</SurfaceTableHead>
-            </SurfaceTableRow>
-          </SurfaceTableHeader>
-          <SurfaceTableBody className={loading ? 'opacity-50' : ''}>
-            {exams.map((exam) => (
+      <SurfaceTable className="exam-table w-full table-fixed border-collapse text-left" aria-label="Exames realizados" aria-busy={loading}>
+        <SurfaceTableHeader>
+          <SurfaceTableRow className="border-b border-border bg-muted/50 hover:bg-muted/50">
+            <SurfaceTableHead scope="col" className="exam-patient">Paciente</SurfaceTableHead>
+            <SurfaceTableHead scope="col" className="exam-study">Estudo</SurfaceTableHead>
+            <SurfaceTableHead scope="col" className="exam-modality">Modalidade</SurfaceTableHead>
+            <SurfaceTableHead scope="col" className="exam-date">Data<span className="exam-unit-inline"> e unidade</span></SurfaceTableHead>
+            <SurfaceTableHead scope="col" className="exam-unit">Unidade</SurfaceTableHead>
+            <SurfaceTableHead scope="col" className="exam-priority">Prioridade</SurfaceTableHead>
+            <SurfaceTableHead scope="col" className="exam-status">Status</SurfaceTableHead>
+            <SurfaceTableHead scope="col" className="exam-actions">Ações</SurfaceTableHead>
+          </SurfaceTableRow>
+        </SurfaceTableHeader>
+        <SurfaceTableBody className={loading ? 'opacity-50' : ''}>
+          {exams.map(exam => {
+            const access = {
+              permissions, isAdmin, isPriorExam: exam.isPriorExam, hasSignedReport: Boolean(exam.reportCompletionId),
+            }
+            const reportAction = loading ? null : examReportAction(access)
+            const hint = exam.isPriorExam ? 'Clique duas vezes para consultar o laudo anterior' : 'Clique duas vezes para abrir o laudário'
+            const performed = new Date(exam.performedAt)
+            const priority = <span className={cn('exam-priority-badge', priorityTone[exam.priority])}>{priorityLabels[exam.priority]}</span>
+            const modality = <span className="exam-modality-badge" title="Modalidade">{exam.modality}</span>
+            return (
               <SurfaceTableRow
                 key={exam.id}
-                className="border-b border-border text-sm last:border-0 hover:bg-muted/70"
+                className={cn('border-b border-border last:border-0 hover:bg-muted/40', reportAction && 'cursor-pointer')}
+                title={reportAction ? hint : undefined}
+                onDoubleClick={reportAction ? () => onAction(reportAction, exam) : undefined}
               >
-                <SurfaceTableCell className="px-5 py-4">
-                  <p className="font-bold text-foreground">{exam.patientName}</p>
-                  {exam.socialName && <p className="mt-1 text-xs text-muted-foreground">Nome social: {exam.socialName}</p>}
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {calculateAge(exam.birthDate)} anos •{' '}
-                    {exam.sex === 'FEMININO' ? 'Feminino' : 'Masculino'}
-                  </p>
-                  {exam.patientIdentityStatus !== 'IDENTIFIED' ? (
-                    <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
-                      Identificação em conferência
-                    </p>
-                  ) : null}
+                <SurfaceTableCell className="exam-patient">
+                  <p className="text-sm leading-snug font-semibold text-foreground">{exam.patientName}</p>
+                  {exam.socialName && <p className="exam-secondary mt-1">Nome social: {exam.socialName}</p>}
+                  <p className="exam-secondary mt-1">{calculateAge(exam.birthDate)} anos · {exam.sex === 'FEMININO' ? 'Feminino' : 'Masculino'}</p>
+                  {exam.patientIdentityStatus !== 'IDENTIFIED' && <p className="exam-warning">Identificação em conferência</p>}
                 </SurfaceTableCell>
-                <SurfaceTableCell className="max-w-64 px-4 py-4">
-                  <p className="truncate font-medium text-foreground" title={exam.studyDescription}>
-                    {exam.studyDescription}
-                  </p>
-                  {exam.isPriorExam && <p className="mt-1 text-xs font-semibold text-brand-700">Exame anterior · Somente consulta</p>}
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {exam.accessionNumber || exam.orderCode || 'Sem código informado'}
-                  </p>
-                  {exam.normalizationStatus !== 'APPROVED' ? (
-                    <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
-                      Tipo de exame em conferência
-                    </p>
-                  ) : null}
-                  <p className="mt-1 text-xs text-muted-foreground">{exam.imageStatus==='RECEIVED'?'Imagens recebidas':exam.imageStatus==='RECEIVING'?'Recebendo imagens':'Sem imagens'} · {exam.imageSeriesCount??0} séries / {exam.imageInstanceCount??0} instâncias</p>
+                <SurfaceTableCell className="exam-study">
+                  <div className="space-y-1">
+                    <p className="font-medium text-foreground">{exam.studyDescription}</p>
+                    <div className="exam-secondary flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="exam-modality-inline">{modality}</span>
+                      <span>{exam.accessionNumber || exam.orderCode || 'Sem código informado'}</span>
+                    </div>
+                    <ImageSummary exam={exam} />
+                    {exam.isPriorExam && <p className="text-xs font-medium text-muted-foreground">Exame anterior · Somente consulta</p>}
+                    {exam.normalizationStatus !== 'APPROVED' && <p className="exam-warning">Tipo de exame em conferência</p>}
+                  </div>
                 </SurfaceTableCell>
-                <SurfaceTableCell className="px-4 py-4">
-                  <span className="inline-flex rounded-lg bg-muted px-2.5 py-1 text-xs font-extrabold text-brand-700">
-                    {exam.modality}
-                  </span>
+                <SurfaceTableCell className="exam-modality">{modality}</SurfaceTableCell>
+                <SurfaceTableCell className="exam-date">
+                  <time className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-medium tabular-nums" dateTime={exam.performedAt}>
+                    <span>{dateFormat.format(performed)}</span>
+                    <span className="exam-secondary font-normal">{timeFormat.format(performed)}</span>
+                  </time>
+                  <p className="exam-unit-inline exam-secondary mt-1">{exam.unit}</p>
                 </SurfaceTableCell>
-                <SurfaceTableCell className="whitespace-nowrap px-4 py-4 font-medium text-muted-foreground">
-                  {formatDateTime(exam.performedAt)}
+                <SurfaceTableCell className="exam-unit">{exam.unit}</SurfaceTableCell>
+                <SurfaceTableCell className="exam-priority">{priority}</SurfaceTableCell>
+                <SurfaceTableCell className="exam-status">
+                  <ExamStatus exam={exam} />
+                  <div className="exam-priority-inline mt-1">{priority}</div>
                 </SurfaceTableCell>
-                <SurfaceTableCell className="px-4 py-4 text-muted-foreground">{exam.unit}</SurfaceTableCell>
-                <SurfaceTableCell className="px-4 py-4">
-                  <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-600 dark:text-amber-400">
-                    {priorityLabels[exam.priority]}
-                  </span>
-                </SurfaceTableCell>
-                <SurfaceTableCell className="px-4 py-4">
-                  <p className="mb-1 text-xs font-bold text-foreground">{exam.workflowState==='RECALLED' ? exam.recallPurpose==='COMPLEMENT'?'Reconvocar para Complementar':'Reconvocar para Corrigir' : workflowLabels[exam.workflowState] ?? 'A preparar'}{exam.archivedAt ? ' · Arquivado' : ''}</p>
-                  {exam.isPriorExam ? null : exam.reportCompletionId && ['SIGNED','RESIGNED','REVALIDATED'].includes(exam.workflowState) ? <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{exam.reportSentAt ? 'Disponível no Hospital' : exam.reportHasOrigin ? 'Pronto para envio' : 'Sem hospital de origem vinculado'}</span> : exam.reportingUserName ? (
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-bold text-brand-700">
-                      <span className="size-1.5 rounded-full bg-muted0" />
-                      Responsável: {exam.reportingUserName}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                      <span className="size-1.5 rounded-full bg-emerald-500" />
-                      {exam.preparedAt ? 'Preparação completa' : 'Preparação opcional'}
-                    </span>
-                  )}
-                </SurfaceTableCell>
-                <SurfaceTableCell className="px-5 py-4">
-                    <ExamActionsMenu
-                      patientName={exam.patientName}
-                      commentCount={exam.commentCount}
-                      documentCount={exam.documentCount}
-                      priorExamCount={exam.priorExamCount}
-                      hasImages={(exam.imageInstanceCount ?? 1) > 0}
-                      permissions={permissions}
-                      isAdmin={isAdmin}
-                      isPriorExam={exam.isPriorExam}
-                      hasSignedReport={Boolean(exam.reportCompletionId)}
-                      canRequestPriorExams={exam.canRequestPriorExams}
-                      canSendReport={Boolean(exam.reportCompletionId && !exam.reportSentAt && exam.reportHasOrigin && !exam.archivedAt && ['SIGNED','RESIGNED','REVALIDATED'].includes(exam.workflowState))}
-                      onAction={(action) => onAction(action, exam)}
-                    />
+                <SurfaceTableCell className="exam-actions cursor-default" title="" onDoubleClick={event => event.stopPropagation()}>
+                  <ExamActionsMenu
+                    {...access}
+                    loading={loading}
+                    patientName={exam.patientName}
+                    commentCount={exam.commentCount}
+                    documentCount={exam.documentCount}
+                    priorExamCount={exam.priorExamCount}
+                    hasImages={(exam.imageInstanceCount ?? 1) > 0}
+                    canRequestPriorExams={exam.canRequestPriorExams}
+                    canSendReport={Boolean(exam.reportCompletionId && !exam.reportSentAt && exam.reportHasOrigin && !exam.archivedAt && signedStates.includes(exam.workflowState))}
+                    onAction={(action) => onAction(action, exam)}
+                  />
                 </SurfaceTableCell>
               </SurfaceTableRow>
-            ))}
-          </SurfaceTableBody>
-        </SurfaceTable>
-      </div>
+            )
+          })}
+        </SurfaceTableBody>
+      </SurfaceTable>
 
       {!loading && exams.length === 0 ? (
         <div className="grid min-h-64 place-items-center px-6 py-12 text-center">
@@ -183,7 +215,7 @@ export const ExamsTable = ({
         </div>
       ) : null}
 
-      <footer className="flex items-center justify-between border-t border-border px-5 py-4 text-xs text-muted-foreground">
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
         <span>
           Página {page} de {totalPages}
         </span>
