@@ -5,7 +5,7 @@ import type { DocumentPresentation } from '../companies/company.types'
 import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { LoaderCircle, PenLine, Printer } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
@@ -25,12 +25,19 @@ import { useReportImages } from './use-report-images'
 import type { ReportExamSummary } from './report.types'
 import { ReportToolbar } from './components/ReportToolbar'
 import './report-editor.css'
+import './templates/report-templates.css'
 import { CompletedReportView } from './CompletedReportView'
 import { getCompletedReport, signAndSendReport, reportCompletionError, type CompletedReport } from './completed-report'
 
 type SaveStatus = 'loading' | 'pending' | 'saving' | 'saved' | 'error'
 
 const emptyDocument: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] }
+const ReportTemplates = lazy(() => import('./templates/ReportTemplates').catch(() => ({
+  // A failed catalog download must not unmount an open draft.
+  default: () => <aside className="report-editor-chrome report-templates border bg-card" role="status">
+    Não foi possível carregar os modelos. O editor continua disponível.
+  </aside>,
+})))
 
 export const ReportEditorPage = () => {
   const { examId } = useParams()
@@ -70,6 +77,7 @@ const ReportEditor = ({ examId }: { examId: string }) => {
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
   const [documentZoom, setDocumentZoom] = useState(1)
+  const [previewHost, setPreviewHost] = useState<HTMLDivElement | null>(null)
   const loadedRef = useRef(false)
   const revisionRef = useRef(0)
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -331,7 +339,12 @@ const ReportEditor = ({ examId }: { examId: string }) => {
         }}
       />
 
-      <ReportWorkspace exam={exam} disabled={finalizing} actions={<>
+      <ReportWorkspace exam={exam} disabled={finalizing} templates={canEdit && exam && previewHost &&
+        !confirmExit && !images.uploading && !session.releaseReason && (
+          <Suspense fallback={<div role="status" className="report-editor-chrome report-templates border bg-card">Carregando modelos…</div>}>
+            <ReportTemplates editor={editor} exam={exam} previewHost={previewHost} />
+          </Suspense>
+        )} actions={<>
         {user?.role === 'DOCTOR' && hasPermission(user, 'reports.finalize') && (
           <Button className="report-sign" disabled={!canEdit || images.uploading || !exam || confirmExit}
             leftIcon={<PenLine size={16} aria-hidden="true" />} loading={finalizing}
@@ -352,7 +365,10 @@ const ReportEditor = ({ examId }: { examId: string }) => {
           {presentation.headerText && <p className="mb-8 whitespace-pre-line text-center font-semibold">
             {presentation.headerText}
           </p>}
-          <EditorContent editor={editor} />
+          <div className="report-draft-body">
+            <div ref={setPreviewHost} className="report-template-preview report-editor-chrome" />
+            <EditorContent editor={editor} />
+          </div>
           {presentation.footerText && <p className="mt-12 whitespace-pre-line text-center text-xs text-muted-foreground">
             {presentation.footerText}
           </p>}

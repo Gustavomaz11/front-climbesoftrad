@@ -70,17 +70,19 @@ export function ReportSaveTime({ updatedAt, failed }: { updatedAt: string | null
 
 interface WorkspaceProps {
   exam: ReportExamSummary | null
+  templates?: ReactNode
   actions: ReactNode
   afterActions?: ReactNode
   children: ReactNode
   disabled?: boolean
 }
 
-export function ReportWorkspace({ exam, actions, afterActions, children, disabled }: WorkspaceProps) {
+export function ReportWorkspace({ exam, templates, actions, afterActions, children, disabled }: WorkspaceProps) {
   const { user } = useAuthentication()
   const [showAttachments, setShowAttachments] = useState(false)
   return (
-    <div className="report-workspace">
+    <div className={templates ? 'report-workspace report-workspace-with-templates' : 'report-workspace'}>
+      {templates}
       <div className="report-editor-canvas">{children}</div>
       <aside aria-label="Ações do laudo" className="report-editor-chrome report-sidebar">
         <div className="report-actions border bg-card shadow-sm">

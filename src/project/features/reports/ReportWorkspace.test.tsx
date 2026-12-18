@@ -57,6 +57,17 @@ it('shows a failed save instead of claiming the last change was saved', () => {
   expect(html).not.toContain('Salvo às')
 })
 
+it('places the optional template panel before the paper and keeps the actions to its right', () => {
+  const html = renderToStaticMarkup(
+    <AuthenticationContext.Provider value={auth([])}>
+      <ReportWorkspace exam={exam} templates={<aside>Modelos de laudo</aside>} actions={<button>Assinar e enviar</button>}>
+        <article>Rascunho</article>
+      </ReportWorkspace>
+    </AuthenticationContext.Provider>,
+  )
+  expect(html).toMatch(/report-workspace-with-templates.*Modelos de laudo.*Rascunho.*Ações do laudo.*Assinar e enviar/)
+})
+
 it('keeps the preserved versions beside the paper, after the signed report actions', () => {
   const document: CompletedReport = {
     id: 'version', examId: exam.id, version: 1, exam: { ...exam, birthDate: '1990-01-01' },
@@ -74,4 +85,5 @@ it('keeps the preserved versions beside the paper, after the signed report actio
   )
   expect(html).toMatch(/<article.*<aside.*Imprimir.*Assinatura, versões e reavaliação.*Versões preservadas.*<\/aside>/)
   expect(html).not.toContain('Histórico de auditoria')
+  expect(html).not.toContain('report-workspace-with-templates')
 })

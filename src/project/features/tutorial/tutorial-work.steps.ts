@@ -41,10 +41,11 @@ export const workSteps: TutorialStep[] = [
     requirements: ['Recebimento concluído pelo hospital.', 'Acesso de médico com permissão de edição do laudo.', 'Documentos e imagens necessários disponíveis para revisão.'],
     fields: [
       { name: 'Justificativa', fill: 'Se o laudo já foi digitado por outro médico, informe o motivo antes de assumir a continuidade.' },
+      { name: 'Modelos de laudo', fill: 'Os modelos do exame aparecem em destaque. Busque pelo título ou código, passe o mouse para ler na folha e clique para aplicar. No celular, toque no modelo para abrir a prévia.' },
       { name: 'Texto do laudo', fill: 'Conteúdo elaborado pelo profissional responsável no editor.' },
       { name: 'Imagens no laudo', fill: 'Arraste um arquivo para a folha, use Inserir imagem ou cole com Ctrl+V. São aceitos PNG, JPEG, WebP e GIF de até 8 MB cada. Antes de assinar, arraste um canto da imagem ou ajuste o controle Largura. O PDF preserva o tamanho escolhido.' },
     ],
-    instructions: ['Na linha do paciente, use o botão Abrir laudário ou clique duas vezes na linha. O exame disponível passa automaticamente para Minha fila.', 'Consulte os documentos, as imagens e Histórico e comparativos conforme necessário.', 'Edite o texto e acompanhe o indicador de salvamento.', 'Confira o laudo, anexe os documentos e assine a prescrição, se houver. Clique em Assinar e enviar para aplicar sua assinatura cadastrada e entregar o laudo ao hospital de origem.'],
+    instructions: ['Na linha do paciente, use o botão Abrir laudário ou clique duas vezes na linha. O exame disponível passa automaticamente para Minha fila.', 'Consulte os documentos, as imagens e Histórico e comparativos conforme necessário.', 'Ao aplicar um modelo sobre um rascunho, confirme a substituição do texto e das imagens. As frases complementares são inseridas na posição do cursor.', 'Revise os achados, preencha os campos em aberto e remova as alternativas que não se aplicam. Acompanhe o indicador de salvamento.', 'Confira o laudo, anexe os documentos e assine a prescrição, se houver. Clique em Assinar e enviar para aplicar sua assinatura cadastrada e entregar o laudo ao hospital de origem.'],
     result: 'O hospital acompanha o médico responsável e o andamento em Enviados. Ao assinar, o médico encontra a versão assinada em Meus laudos.',
     note: 'A preparação é opcional. Apenas um painel pode editar o laudo por vez.',
     links: [{ label: 'Abrir Exames', to: '/dashboard', permissions: ['exams.view'] }],
