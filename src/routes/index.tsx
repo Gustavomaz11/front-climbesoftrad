@@ -43,6 +43,7 @@ const documentRoutes: RouteObject[] = [
 ]
 const versionRoutes:RouteObject[]=[{path:'/report-history/:versionId',lazy:async()=>({Component:(await import('@/project/features/reports/ReportVersionPage')).ReportVersionPage})}]
 const managementRoutes: RouteObject[] = [
+  { path: '/settings/exam-queue', lazy: async () => ({ Component: (await import('@/project/features/exams/management/ManagementQueuePage')).ManagementQueuePage }) },
   { path:'/router/unidades/:unitId', lazy:async()=>({ Component:(await import('@/portal/ManagementHome')).ManagementHome }) },
   {path:'/settings/report-reviews',lazy:async()=>({Component:(await import('@/project/features/reports/ReportReviewsManagementPage')).ReportReviewsManagementPage})},
   { path:'/dashboard', lazy:async()=>({ Component:(await import('@/portal/ManagementHome')).ManagementHome }) },

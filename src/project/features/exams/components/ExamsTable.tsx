@@ -1,6 +1,7 @@
 import { Table as SurfaceTable, TableHeader as SurfaceTableHeader, TableRow as SurfaceTableRow, TableHead as SurfaceTableHead, TableBody as SurfaceTableBody, TableCell as SurfaceTableCell } from '@/components/ui/table'
 import { Card as SurfaceCard } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import type { ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, ClipboardList, Images, LoaderCircle, UserRound } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import type { Exam, ExamPriority } from '../exam.types'
@@ -16,9 +17,11 @@ interface ExamsTableProps {
   pageSize: number
   loading: boolean
   onPageChange: (page: number) => void
-  onAction: (action: string, exam: Exam) => void
+  onAction?: (action: string, exam: Exam) => void
   permissions: string[]
   isAdmin?: boolean
+  renderActions?: (exam: Exam) => ReactNode
+  title?: string
 }
 
 const priorityLabels: Record<ExamPriority, string> = {
@@ -53,11 +56,12 @@ const calculateAge = (birthDate: string) => {
 
 function ExamStatus({ exam }: { exam: Exam }) {
   const state = exam.workflowState
-  const label = state === 'RECALLED'
+  const waiting = exam.reportingUserId && (state === 'TO_PREPARE' || state === 'READY')
+  const label = waiting ? 'Atribuído' : state === 'RECALLED'
     ? exam.recallPurpose === 'COMPLEMENT' ? 'Reconvocar para complementar' : 'Reconvocar para corrigir'
     : workflowLabels[state] ?? 'A preparar'
   const signed = exam.reportCompletionId && signedStates.includes(state)
-  const tone = signed ? 'bg-emerald-500' : state === 'IN_PROGRESS' ? 'bg-sky-500'
+  const tone = waiting ? 'bg-violet-500' : signed ? 'bg-emerald-500' : state === 'IN_PROGRESS' ? 'bg-sky-500'
     : ['PENDING', 'RECALLED', 'REVIEW'].includes(state) ? 'bg-amber-500' : 'bg-muted-foreground/70'
 
   return <>
@@ -107,19 +111,21 @@ export const ExamsTable = ({
   onAction,
   permissions,
   isAdmin,
+  renderActions,
+  title = 'Exames realizados',
 }: ExamsTableProps) => {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
     <SurfaceCard className="exam-queue min-w-0 gap-0 overflow-visible rounded-xl border border-border bg-card py-0 shadow-none ring-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <h2 className="text-base font-semibold tracking-tight text-foreground">Exames realizados</h2>
+        <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
         <div className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
           {loading && <LoaderCircle className="size-4 animate-spin" aria-label="Carregando exames" />}
           {total} {total === 1 ? 'registro encontrado' : 'registros encontrados'}
         </div>
       </div>
-      <SurfaceTable className="exam-table w-full table-fixed border-collapse text-left" aria-label="Exames realizados" aria-busy={loading}>
+      <SurfaceTable className="exam-table w-full table-fixed border-collapse text-left" aria-label={title} aria-busy={loading}>
         <SurfaceTableHeader>
           <SurfaceTableRow className="border-b border-border bg-muted/50 hover:bg-muted/50">
             <SurfaceTableHead scope="col" className="exam-patient">Paciente</SurfaceTableHead>
@@ -137,7 +143,7 @@ export const ExamsTable = ({
             const access = {
               permissions, isAdmin, isPriorExam: exam.isPriorExam, hasSignedReport: Boolean(exam.reportCompletionId),
             }
-            const reportAction = loading ? null : examReportAction(access)
+            const reportAction = loading || renderActions ? null : examReportAction(access)
             const hint = exam.isPriorExam ? 'Clique duas vezes para consultar o laudo anterior' : 'Clique duas vezes para abrir o laudário'
             const performed = new Date(exam.performedAt)
             const priority = <span className={cn('exam-priority-badge', priorityTone[exam.priority])}>{priorityLabels[exam.priority]}</span>
@@ -147,7 +153,7 @@ export const ExamsTable = ({
                 key={exam.id}
                 className={cn('border-b border-border last:border-0 hover:bg-muted/40', reportAction && 'cursor-pointer')}
                 title={reportAction ? hint : undefined}
-                onDoubleClick={reportAction ? () => onAction(reportAction, exam) : undefined}
+                onDoubleClick={reportAction ? () => onAction?.(reportAction, exam) : undefined}
               >
                 <SurfaceTableCell className="exam-patient">
                   <p className="text-sm leading-snug font-semibold text-foreground">{exam.patientName}</p>
@@ -182,7 +188,7 @@ export const ExamsTable = ({
                   <div className="exam-priority-inline mt-1">{priority}</div>
                 </SurfaceTableCell>
                 <SurfaceTableCell className="exam-actions cursor-default" title="" onDoubleClick={event => event.stopPropagation()}>
-                  <ExamActionsMenu
+                  {renderActions ? renderActions(exam) : <ExamActionsMenu
                     {...access}
                     loading={loading}
                     patientName={exam.patientName}
@@ -192,8 +198,8 @@ export const ExamsTable = ({
                     hasImages={(exam.imageInstanceCount ?? 1) > 0}
                     canRequestPriorExams={exam.canRequestPriorExams}
                     canSendReport={Boolean(exam.reportCompletionId && !exam.reportSentAt && exam.reportHasOrigin && !exam.archivedAt && signedStates.includes(exam.workflowState))}
-                    onAction={(action) => onAction(action, exam)}
-                  />
+                    onAction={(action) => onAction?.(action, exam)}
+                  />}
                 </SurfaceTableCell>
               </SurfaceTableRow>
             )
@@ -209,7 +215,7 @@ export const ExamsTable = ({
             </span>
             <p className="mt-4 font-bold text-foreground">Nenhum exame encontrado</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Ajuste os filtros ou adicione o primeiro exame.
+              {renderActions ? 'Não há exames nesta fila com os filtros selecionados.' : 'Ajuste os filtros ou adicione o primeiro exame.'}
             </p>
           </div>
         </div>

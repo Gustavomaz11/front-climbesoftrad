@@ -10,6 +10,7 @@ import { RouterInstallerModal } from '@/project/features/hospital-units/componen
 import { portalNavigation } from './portal-navigation'
 
 const descriptions: Record<string, string> = {
+  'Fila de Exames': 'Distribua os exames entre os médicos e acompanhe o andamento de cada fila.',
   'Médicos': 'Consulte CRM e UF, confira especialidades e defina os hospitais de atendimento.',
   'Unidades e Routers': 'Cadastre hospitais pelo CNPJ, configure o identificador e acompanhe a conexão.',
   'Modalidades': 'Pesquise as modalidades DICOM disponíveis e organize o catálogo.',

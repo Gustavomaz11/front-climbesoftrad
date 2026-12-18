@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { ChevronRight, type LucideIcon } from "lucide-react"
 import { Link, useLocation } from "react-router-dom"
+import { QueueBadge, queueHighlight } from "@/portal/QueueBadge"
 
 import {
   Collapsible,
@@ -28,6 +29,7 @@ type MenuItem = {
   title: string
   url: string
   icon?: LucideIcon
+  count?: number
   items?: MenuItem[]
 }
 
@@ -173,11 +175,13 @@ export function NavMain({ items }: { items: MenuItem[] }) {
               asChild
               tooltip={tooltip}
               isActive={isActiveRoute(item.url)}
-              className={mainButtonClass}
+              className={mainButtonClass + (item.count ? ' relative ' + queueHighlight : '')}
             >
-              <Link to={item.url} onClick={closeOnMobile} {...linkProps(item.url)}>
+              <Link to={item.url} onClick={closeOnMobile} {...linkProps(item.url)}
+                aria-label={item.count ? `${item.title} (${item.count})` : undefined}>
                 {item.icon && <item.icon />}
                 <span>{item.title}</span>
+                <QueueBadge count={item.count ?? 0} sidebar />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

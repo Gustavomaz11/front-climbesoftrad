@@ -2,6 +2,7 @@ import { Activity, Building2, FileCheck2, FileInput, FileStack, FolderHeart, Hom
 import type { AuthenticatedUser } from '@/project/features/auth/auth.types'
 
 const management = [
+  { label: 'Fila de Exames', to: '/settings/exam-queue', icon: FileStack, permissions: ['exams.view', 'exams.assign'], requireAll: true },
   { label: 'Reavaliação de laudos', to: '/settings/report-reviews', icon: FileCheck2, permissions: ['reports.review.authorize'] },
   { label: 'Visão geral', to: '/dashboard', icon: Home, permissions: [] },
   { label: 'Médicos', to: '/settings/physicians/list', icon: Stethoscope, permissions: ['physicians.view'] },
@@ -28,6 +29,9 @@ export const portalNavigation = (user: AuthenticatedUser) =>
     .filter(item => {
       if ('doctorOnly' in item && item.doctorOnly) {
         return user.role === 'DOCTOR' && item.permissions.every(permission => user.permissions.includes(permission))
+      }
+      if ('requireAll' in item && item.requireAll) {
+        return user.role === 'ADMIN' || item.permissions.every(permission => user.permissions.includes(permission))
       }
       return !item.permissions.length || user.role === 'ADMIN' || item.permissions.some(permission => user.permissions.includes(permission))
     })

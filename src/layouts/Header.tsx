@@ -14,8 +14,9 @@ import { listWorkflowNotifications } from '@/project/features/exam-workflow/work
 import type { WorkflowNotification } from '@/project/features/exam-workflow/workflow.types'
 import { canAccessPortal } from '@/project/features/auth/portal-access'
 import { portalKind, portalLinks, portalNavigation } from '@/portal/portal-navigation'
+import { QueueBadge, queueHighlight } from '@/portal/QueueBadge'
 
-const Header = () => {
+const Header = ({ queueCount = 0 }: { queueCount?: number }) => {
   const { user } = useAuthentication()
   const navigate = useNavigate()
   const [scrolled, setScrolled] = useState(false), [searchOpen, setSearchOpen] = useState(false)
@@ -39,7 +40,23 @@ const Header = () => {
   const selectedUnit = user.companies.find(company => company.id === user.activeCompany?.id)?.units.find(unit => unit.id === user.activeCompany?.selectedUnitId)
   return <>
     <header className={cn('portal-chrome sticky top-0 z-40 flex h-16 w-full shrink-0 items-center gap-2 border-b px-4 transition-all duration-200', scrolled ? 'bg-background/80 shadow-md backdrop-blur-sm supports-backdrop-filter:bg-background/60' : 'bg-background/0 supports-backdrop-filter:bg-background/0')}>
-      <div className="flex items-center gap-1"><SidebarTrigger aria-label="Alternar navegação" className="-ml-1 h-9 w-9 transition-colors [&_svg]:size-5!" /><div className="hidden items-center gap-1 md:flex">{items.slice(0, 3).map(({ label, to }) => <Button key={to} variant="ghost" asChild><NavLink to={to} className={({ isActive }) => cn(isActive && 'bg-accent text-accent-foreground')}>{label}</NavLink></Button>)}</div></div>
+      <div className="flex min-w-0 items-center gap-1">
+        <SidebarTrigger aria-label="Alternar navegação" className="-ml-1 h-9 w-9 transition-colors [&_svg]:size-5!" />
+        {queueCount > 0 && <NavLink to="/my-queue" aria-label={`Minha fila (${queueCount})`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium md:hidden">
+          <span className="hidden min-[390px]:inline">Minha fila</span><QueueBadge count={queueCount} />
+        </NavLink>}
+        <div className="hidden items-center gap-1 md:flex">
+          {items.slice(0, 3).map(({ label, to }) => {
+            const count = to === '/my-queue' ? queueCount : 0
+            return <Button key={to} variant="ghost" asChild className={cn('max-lg:px-2', count > 0 && queueHighlight)}>
+              <NavLink to={to} className={({ isActive }) => cn(isActive && 'bg-accent text-accent-foreground')}>
+                {label}<QueueBadge count={count} />
+              </NavLink>
+            </Button>
+          })}
+        </div>
+      </div>
       <div className="ml-auto flex items-center gap-1">
         {portalKind !== 'configuracoes' && <Popover><PopoverTrigger asChild><Button variant="ghost" className="h-9 gap-2" aria-label="Selecionar hospital de origem"><Building2 className="size-4.5" /><span className="hidden max-w-40 truncate text-xs xl:block">{selectedUnit?.name || 'Hospitais autorizados'}</span><ChevronDown className="hidden size-3 xl:block" /></Button></PopoverTrigger><PopoverContent align="end" className="w-80"><WorkspaceContextBar compact /></PopoverContent></Popover>}
         <Button variant="ghost" size="icon" className="size-9" aria-label="Buscar no sistema" onClick={() => setSearchOpen(true)}><Search className="size-5" /></Button><ThemeToggle />

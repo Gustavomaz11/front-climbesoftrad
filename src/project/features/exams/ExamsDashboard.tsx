@@ -35,8 +35,6 @@ const pageSize = 10
 const initialFilters: ExamFiltersValue = { examDate: '', patientName: '' }
 
 export const ExamsDashboard = ({ user, personal = false }: ExamsDashboardProps) => {
-  const assignment = personal ? 'MINE' : user.role === 'DOCTOR' ? 'UNASSIGNED' : undefined
-
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [filters, setFilters] = useState<ExamFiltersValue>(initialFilters)
   const [exams, setExams] = useState<Exam[]>([])
@@ -52,6 +50,8 @@ export const ExamsDashboard = ({ user, personal = false }: ExamsDashboardProps) 
   const [deliveryExam, setDeliveryExam] = useState<Exam | null>(null)
   const [priorExam, setPriorExam] = useState<Exam | null>(null)
   const { examDate, patientName, periodDays, workflowState, queue } = filters
+  const general = user.role === 'DOCTOR' || !queue || queue === 'ACTIVE' || queue === 'PREPARATION'
+  const assignment = personal ? 'MINE' : general ? 'UNASSIGNED' : undefined
 
   useEffect(() => {
     let active = true
@@ -66,6 +66,8 @@ export const ExamsDashboard = ({ user, personal = false }: ExamsDashboardProps) 
       void listExams({ examDate, patientName, periodDays, workflowState, queue, page, pageSize, assignment })
         .then((result) => {
           if (!active || currentRequest !== requestVersion) return
+          const lastPage = Math.max(1, Math.ceil(result.total / pageSize))
+          if (page > lastPage) setPage(lastPage)
           setExams(result.items)
           setTotal(result.total)
           setLoadError(false)

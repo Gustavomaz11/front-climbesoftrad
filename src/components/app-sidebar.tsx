@@ -8,10 +8,14 @@ import { NavUser } from '@/components/nav-user'
 import { canAccessPortal } from '@/project/features/auth/portal-access'
 import { portalKind, portalLinks, portalNavigation } from '@/portal/portal-navigation'
 
-export const AppSidebar = () => {
+export const AppSidebar = ({ queueCount = 0 }: { queueCount?: number }) => {
   const { user } = useAuthentication()
   if(!user)return null
-  const items=portalNavigation(user).map(item=>({title:item.label,url:item.to,icon:item.icon,items: item.to.endsWith('/list') ? [{title:'Cadastrados',url:item.to},{title:'Cadastrar',url:item.to.replace('/list','/new')}] : undefined}))
+  const items = portalNavigation(user).map(item => ({
+    title: item.label, url: item.to, icon: item.icon,
+    count: item.to === '/my-queue' ? queueCount : 0,
+    items: item.to.endsWith('/list') ? [{ title: 'Cadastrados', url: item.to }, { title: 'Cadastrar', url: item.to.replace('/list', '/new') }] : undefined,
+  }))
   const areas=portalLinks.filter(item=>item.kind!==portalKind && canAccessPortal(user, item.kind))
   return <Sidebar collapsible="icon" className="portal-chrome z-50">
     <SidebarHeader className="h-16 justify-center border-b"><Link to="/dashboard" className="flex items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center"><span className="group-data-[collapsible=icon]:hidden"><PortalBrand /></span><span className="hidden group-data-[collapsible=icon]:block"><PortalBrand compact /></span></Link></SidebarHeader>
