@@ -13,7 +13,7 @@ type ResultProps = { document: HospitalResultDocument; onBack: () => void }
 
 export function HospitalResultDocuments({ document, onBack }: ResultProps) {
   const { prescription, attachments = [] } = document
-  const report = <CompletedReportView document={document} onBack={onBack} />
+  const report = <CompletedReportView layout="hospital" document={document} onBack={onBack} />
   if (!prescription && !attachments.length) return report
   return (
     <Tabs defaultValue="report" className="min-h-screen gap-0 bg-background">

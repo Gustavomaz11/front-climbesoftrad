@@ -78,7 +78,7 @@ it('keeps the preserved versions beside the paper, after the signed report actio
   const html = renderToStaticMarkup(
     <AuthenticationContext.Provider value={auth([])}>
       <ReportWorkspace exam={exam} actions={<button>Imprimir</button>}
-        afterActions={<ReportLifecyclePanel document={document} sidebar />}>
+        afterActions={<ReportLifecyclePanel document={document} layout="editor" />}>
         <article />
       </ReportWorkspace>
     </AuthenticationContext.Provider>,

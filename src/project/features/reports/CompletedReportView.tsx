@@ -1,12 +1,12 @@
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { useEffect, useState } from 'react'
-import { CircleCheck, FileDown, Printer, Send } from 'lucide-react'
+import { ArrowLeft, CircleCheck, FileDown, Printer, Send } from 'lucide-react'
 import { ReportWorkspace, ReportWorkspaceHeader } from './components/ReportWorkspace'
 import { Button } from '../../components/ui/Button'
 import { SendReportModal } from './SendReportModal'
 import { DocumentSignatureBlock } from '../physicians/components/DocumentSignatureBlock'
 import { reportEditorExtensions } from './report-editor.extensions'
-import type { CompletedReport } from './completed-report'
+import type { CompletedReport, ReportLayout } from './completed-report'
 import './report-editor.css'
 import {ReportLifecyclePanel} from './ReportLifecyclePanel'
 import {useAuditedReportPrint} from './use-audited-report-print'
@@ -34,6 +34,31 @@ function useReportImageStatus(editor: Editor | null) {
   return result?.editor === editor ? result.state : 'loading'
 }
 
+function deliveryDate(value: string) {
+  const date = new Date(value)
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return `${date.toLocaleDateString('pt-BR')} às ${time}`
+}
+
+function HospitalDelivery({ document }: { document: CompletedReport }) {
+  const name = document.physician.name.trim()
+  const signer = /^Dra\.?\s/i.test(name) ? 'pela ' + name : 'pelo Dr. ' + name.replace(/^Dr\.?\s+/i, '')
+  return (
+    <div className="report-editor-chrome mb-3 text-sm leading-6" role="status">
+      <p className="flex items-start gap-2">
+        <CircleCheck size={16} aria-hidden="true" className="mt-1 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <span>
+          {document.sentAt && (
+            <>Laudo enviado em <time dateTime={document.sentAt}>{deliveryDate(document.sentAt)}</time> - </>
+          )}
+          Assinado {signer}
+        </span>
+      </p>
+      {document.revisionReason && <p className="mt-1 text-muted-foreground">Motivo da correção: {document.revisionReason}</p>}
+    </div>
+  )
+}
+
 export const CompletedReportView = ({
   document,
   onBack,
@@ -41,7 +66,7 @@ export const CompletedReportView = ({
   onSent,
   onRevisionStarted,
   readOnly = false,
-  inEditor = false,
+  layout = 'standard',
 }: {
   document: CompletedReport
   onBack: () => void
@@ -49,8 +74,9 @@ export const CompletedReportView = ({
   onSent?: (sentAt: string) => void
   onRevisionStarted?:()=>void
   readOnly?: boolean
-  inEditor?: boolean
+  layout?: ReportLayout
 }) => {
+  const inEditor = layout === 'editor'
   const editor = useEditor(
     { extensions: reportEditorExtensions, content: document.content, editable: false },
     [document.id],
@@ -68,16 +94,24 @@ export const CompletedReportView = ({
     </Button>
     <Button variant="outline" title="Na janela de impressão, selecione Salvar como PDF" disabled={!printReady||printing.busy}
       leftIcon={<FileDown size={16} />} onClick={()=>void printing.print('EXPORT_REQUESTED')}>Exportar PDF</Button>
-    {!readOnly && canSend && history?.isLatest && ['SIGNED','RESIGNED','REVALIDATED'].includes(history.workflowState) && !document.sentAt && document.originUnitName && (
+    {layout !== 'hospital' && !readOnly && canSend && history?.isLatest && ['SIGNED','RESIGNED','REVALIDATED'].includes(history.workflowState) && !document.sentAt && document.originUnitName && (
       <Button onClick={() => setConfirm(true)} leftIcon={<Send size={16} />}>
         Enviar ao hospital
       </Button>
     )}
   </>
   const lifecycle = !readOnly && (
-    <ReportLifecyclePanel document={document} sidebar={inEditor} onRevisionStarted={onRevisionStarted} onHistory={setHistory} />
+    <ReportLifecyclePanel document={document} layout={layout} onRevisionStarted={onRevisionStarted} onHistory={canSend ? setHistory : undefined} />
   )
-  const delivery = (
+  const printStatus = <>
+    {imageStatus === 'loading' && <p className="report-editor-chrome p-4 text-sm" role="status">Carregando o laudo para impressão…</p>}
+    {imageStatus === 'error' && <p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">
+      Uma imagem do laudo não carregou. Atualize a página antes de imprimir ou exportar o PDF.
+    </p>}
+    {printing.error&&<p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">{printing.error}</p>}
+    <p className="report-print-denied">Use os botões Imprimir ou Exportar PDF do sistema para registrar esta ação no histórico.</p>
+  </>
+  const delivery = layout === 'hospital' ? <HospitalDelivery document={document} /> : (
     <div role="status" className={inEditor
       ? 'report-delivery-status'
       : 'report-editor-chrome mx-auto max-w-[850px] px-4 py-4 text-sm text-foreground'}
@@ -122,6 +156,26 @@ export const CompletedReportView = ({
       </p>
     </article>
   )
+  if (layout === 'hospital') {
+    return (
+      <section className="completed-report-page hospital-report" aria-label="Laudo recebido">
+        <div className="hospital-report-workspace">
+          <aside aria-label="Ações do laudo" className="report-editor-chrome report-sidebar">
+            <div className="report-actions border bg-card shadow-sm">
+              <Button variant="outline" onClick={onBack} leftIcon={<ArrowLeft size={16} />}>Voltar</Button>
+              {printActions}
+              {lifecycle}
+            </div>
+          </aside>
+          <div className="min-w-0 wrap-anywhere">
+            {delivery}
+            {printStatus}
+            {paper}
+          </div>
+        </div>
+      </section>
+    )
+  }
   return (
     <main className={`completed-report-page min-h-screen pb-10 ${inEditor ? 'report-completed-workspace bg-muted' : 'bg-background'}`}>
       {inEditor ? (
@@ -137,12 +191,7 @@ export const CompletedReportView = ({
           {printActions}
         </div>
       </header>}
-      {imageStatus === 'loading' && <p className="report-editor-chrome p-4 text-sm" role="status">Carregando o laudo para impressão…</p>}
-      {imageStatus === 'error' && <p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">
-        Uma imagem do laudo não carregou. Atualize a página antes de imprimir ou exportar o PDF.
-      </p>}
-      {printing.error&&<p role="alert" className="report-editor-chrome p-4 text-sm text-destructive">{printing.error}</p>}
-      <p className="report-print-denied">Use os botões Imprimir ou Exportar PDF do sistema para registrar esta ação no histórico.</p>
+      {printStatus}
       {inEditor ? (
         <ReportWorkspace exam={document.exam} actions={<>{printActions}{delivery}</>} afterActions={lifecycle}>
           {paper}

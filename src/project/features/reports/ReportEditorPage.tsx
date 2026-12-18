@@ -260,7 +260,7 @@ const ReportEditor = ({ examId }: { examId: string }) => {
 
   if (workflow.value?.isPriorExam) return <Navigate replace to={`/history/${examId}/reports${window.location.search}`} />
   if (!editor) return null
-  if (completion) return <CompletedReportView inEditor document={completion} canSend={Boolean(user?.permissions.includes('reports.deliver'))}
+  if (completion) return <CompletedReportView layout="editor" document={completion} canSend={Boolean(user?.permissions.includes('reports.deliver'))}
     onBack={() => navigate('/dashboard')} onRevisionStarted={()=>window.location.reload()} onSent={sentAt => setCompletion(current => current ? { ...current, sentAt } : current)} />
 
   const locked = Boolean(workflow.value?.editingUserId && workflow.value.editingUserId !== user?.id)

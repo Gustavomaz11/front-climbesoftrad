@@ -8,6 +8,8 @@ import { getOwnSignature, type PhysicianSignatureImage } from '../physicians/phy
 import type { AttachmentAccess, ExamAttachment } from '../attachments/exam-attachments.types'
 import type { ExamPrescription } from '../prescriptions/prescription.types'
 
+export type ReportLayout = 'standard' | 'editor' | 'hospital'
+
 export interface CompletedReport {
   signature?: PhysicianSignatureImage
   id: string

@@ -5,8 +5,22 @@ import type { HospitalResultDocument, HospitalResultAttachment } from '../featur
 import { ReceivedDocuments } from './HospitalResults'
 import { DeliveredAttachments, HospitalResultDocuments } from './HospitalResultDocuments'
 
-vi.mock('../features/reports/CompletedReportView', () => ({ CompletedReportView: () => <article>Laudo assinado</article> }))
 vi.mock('../features/prescriptions/ReadOnlyPrescription', () => ({ ReadOnlyPrescription: () => <article>Receita</article> }))
+
+const report: HospitalResultDocument = {
+  id: 'version', examId: 'exam', version: 1, originUnitName: 'Hospital de teste',
+  finalizedAt: '2026-12-17T09:55:10', sentAt: '2026-12-18T14:19:25', digitallySigned: false,
+  physician: { name: 'André Silva', crm: '0000/SE' },
+  exam: {
+    id: 'exam', patientName: 'Paciente de teste', birthDate: '1990-01-01', companyId: 'company', unitId: 'unit',
+    unit: 'Unidade de teste', modality: 'DX', studyDescription: 'Tórax', performedAt: '2026-12-16T12:00:00',
+  },
+  content: { type: 'doc', content: [{ type: 'paragraph' }] },
+  presentation: { headerText: '', footerText: '', signatureText: '' },
+}
+
+const renderResult = (document: HospitalResultDocument) =>
+  renderToStaticMarkup(<HospitalResultDocuments document={document} onBack={() => {}} />)
 
 const pdf: HospitalResultAttachment = {
   id: 'attachment', name: 'orientações.pdf', category: 'QUESTIONNAIRE', sizeBytes: 14526, contentType: 'application/pdf',
@@ -29,23 +43,37 @@ it('warns about a draft only in the sender confirmation and keeps old report-onl
   expect(modal).toContain('sem assinatura')
   expect(modal).not.toContain('Prescrição Médica assinada')
   expect(renderToStaticMarkup(<ReceivedDocuments {...summary} />)).not.toMatch(/anexo|prescrição/i)
-  const html = renderToStaticMarkup(<HospitalResultDocuments document={{ id: 'version' } as HospitalResultDocument} onBack={() => {}} />)
-  expect(html).toContain('Laudo assinado')
+  const html = renderResult(report)
+  expect(html).toContain('Paciente de teste')
   expect(html).not.toMatch(/role="tab"|Prescrição Médica|Anexos/)
 })
 
+it('groups only the four hospital actions before the paper and omits audit and management UI', () => {
+  const html = renderResult(report)
+  expect(html).toMatch(/<aside.*Voltar.*Imprimir.*Exportar PDF.*Solicitar Reavaliação.*<\/aside>.*<article/)
+  expect(html.match(/<button\b/g)).toHaveLength(4)
+  expect(html).not.toMatch(/Histórico de auditoria|Atualizar histórico|Autorizar outro médico|Assinatura, versões/)
+  expect(html).not.toMatch(/Laudo assinado|Enviado ao hospital|Disponibilizado ao hospital|Versão finalizada pelo médico|Assinatura digital/)
+})
+
+it('uses the delivery time to the minute and the signer of this version above the signed paper', () => {
+  const html = renderResult(report).replace(/<[^>]+>/g, '')
+  expect(html).toContain('Laudo enviado em 18/12/2026 às 14:19 - Assinado pelo Dr. André Silva')
+  expect(html).toMatch(/Assinado pelo Dr. André Silva.*Paciente de teste.*CRM 0000\/SE.*Finalizado em/)
+  const titled = renderResult({ ...report, physician: { name: 'Dr. Pedro Silva', crm: '0001/SE' } })
+  expect(titled).toContain('Assinado pelo Dr. Pedro Silva')
+})
+
 it('offers only the tabs delivered with this version and opens the report first', () => {
-  const document = { id: 'version', exam: { patientName: 'Teste' }, attachments: [pdf] } as HospitalResultDocument
-  const tabs = (value: HospitalResultDocument) =>
-    renderToStaticMarkup(<HospitalResultDocuments document={value} onBack={() => {}} />)
-  const attachments = tabs(document)
+  const document = { ...report, attachments: [pdf] }
+  const attachments = renderResult(document)
   expect(attachments.match(/role="tab"/g)).toHaveLength(2)
   expect(attachments).toContain('Anexos (1)')
   expect(attachments).not.toContain('Prescrição Médica')
-  const complete = tabs({ ...document, prescription: {} as NonNullable<HospitalResultDocument['prescription']> })
+  const complete = renderResult({ ...document, prescription: {} as NonNullable<HospitalResultDocument['prescription']> })
   expect(complete.match(/role="tab"/g)).toHaveLength(3)
   expect(complete).toContain('Prescrição Médica')
-  expect(complete).toContain('Laudo assinado')
+  expect(complete).toContain('Solicitar Reavaliação')
   expect(complete).not.toContain('Receita')
 })
 
