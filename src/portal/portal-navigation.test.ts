@@ -11,10 +11,11 @@ describe('Management navigation access', () => {
     try {
       const { portalNavigation: management } = await import('./portal-navigation')
       expect(management(user([], 'ADMIN')).map(item => item.label)).toEqual([
-        'Fila de Exames', 'Reavaliação de laudos', 'Visão geral', 'Médicos', 'Unidades e Routers',
+        'Fila de Exames', 'Reavaliação de laudos', 'Visão geral', 'PDF do laudo', 'Médicos', 'Unidades e Routers',
         'Modalidades', 'Usuários e vínculos', 'Cargos e permissões',
       ])
       expect(management(user(['exam.catalog.view'])).map(item => item.to)).toEqual(['/dashboard', '/settings/modalities'])
+      expect(management(user(['company.settings.view'])).map(item => item.to)).toEqual(['/dashboard', '/settings/report-layout'])
       expect(management(user([])).map(item => item.to)).toEqual(['/dashboard'])
       expect(management(user(['exams.view'])).map(item => item.to)).toEqual(['/dashboard'])
       expect(management(user(['exams.assign'])).map(item => item.to)).toEqual(['/dashboard'])

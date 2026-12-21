@@ -1,10 +1,11 @@
-import { Activity, Building2, FileCheck2, FileInput, FileStack, FolderHeart, Home, ListChecks, ScanLine, Settings2, ShieldCheck, Stethoscope, UsersRound } from 'lucide-react'
+import { Activity, Building2, FileCheck2, FileInput, FileStack, FolderHeart, Home, ListChecks, PanelsTopLeft, ScanLine, Settings2, ShieldCheck, Stethoscope, UsersRound } from 'lucide-react'
 import type { AuthenticatedUser } from '@/project/features/auth/auth.types'
 
 const management = [
   { label: 'Fila de Exames', to: '/settings/exam-queue', icon: FileStack, permissions: ['exams.view', 'exams.assign'], requireAll: true },
   { label: 'Reavaliação de laudos', to: '/settings/report-reviews', icon: FileCheck2, permissions: ['reports.review.authorize'] },
   { label: 'Visão geral', to: '/dashboard', icon: Home, permissions: [] },
+  { label: 'PDF do laudo', to: '/settings/report-layout', icon: PanelsTopLeft, permissions: ['company.settings.view'] },
   { label: 'Médicos', to: '/settings/physicians/list', icon: Stethoscope, permissions: ['physicians.view'] },
   { label: 'Unidades e Routers', to: '/settings/units/list', icon: Building2, permissions: ['units.view'] },
   { label: 'Modalidades', to: '/settings/modalities', icon: ScanLine, permissions: ['exam.catalog.view'] },

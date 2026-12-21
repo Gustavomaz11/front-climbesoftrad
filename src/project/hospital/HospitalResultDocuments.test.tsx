@@ -48,6 +48,23 @@ it('warns about a draft only in the sender confirmation and keeps old report-onl
   expect(html).not.toMatch(/role="tab"|Prescrição Médica|Anexos/)
 })
 
+it('uses the signed PDF layout and reserves space only for the populated bands', () => {
+  const image = { dataUrl: 'data:image/png;base64,AAAA', scale: 80, x: 25, y: 90 }
+  const header = { widthMm: 186, heightMm: 30, text: 'Clínica de teste', image }
+  const footer = { widthMm: 120, heightMm: 15, text: '' }
+  const html = renderResult({ ...report, presentation: {
+    ...report.presentation, headerText: 'Antigo', reportLayout: { header, footer },
+  } })
+  expect(html).toContain('Clínica de teste')
+  expect(html).toContain('object-position:25% 90%')
+  expect(html).toContain('height:35mm')
+  expect(html).toContain('<thead')
+  expect(html).not.toMatch(/Antigo|<tfoot|report-band-footer/)
+  const previous = renderResult({ ...report, presentation: { ...report.presentation, headerText: 'Antigo' } })
+  expect(previous).toContain('Antigo')
+  expect(previous).not.toContain('report-page-body')
+})
+
 it('groups only the four hospital actions before the paper and omits audit and management UI', () => {
   const html = renderResult(report)
   expect(html).toMatch(/<aside.*Voltar.*Imprimir.*Exportar PDF.*Solicitar Reavaliação.*<\/aside>.*<article/)

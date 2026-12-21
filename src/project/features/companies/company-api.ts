@@ -1,5 +1,5 @@
 import { apiRequestJson } from '../auth/auth-http-client'
-import type { Company, CompanyMembership, PresentationSettings } from './company.types'
+import type { Company, CompanyMembership, PresentationSettings, ReportPdfLayout } from './company.types'
 
 export const listCompanies = () =>
   apiRequestJson<Company[]>('/companies', {}, { authenticated: true })
@@ -88,6 +88,12 @@ export const getPresentationSettings = (unitId?: string) =>
   apiRequestJson<PresentationSettings>(
     '/company-settings' + (unitId ? '?' + new URLSearchParams({ unitId }) : ''),
     {},
+    { authenticated: true },
+  )
+export const saveReportLayout = (expectedVersion: number, layout: ReportPdfLayout) =>
+  apiRequestJson<PresentationSettings>(
+    '/company-settings/report-layout',
+    { method: 'PUT', body: JSON.stringify({ expectedVersion, ...layout }) },
     { authenticated: true },
   )
 export const savePresentationSettings = (input: {

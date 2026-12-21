@@ -30,6 +30,23 @@ export interface DocumentPresentation {
   headerText: string
   footerText: string
   signatureText: string
+  reportLayout?: ReportPdfLayout
+}
+export interface ReportBandImage {
+  dataUrl: string
+  scale: number
+  x: number
+  y: number
+}
+export interface ReportBand {
+  text: string
+  widthMm: number
+  heightMm: number
+  image?: ReportBandImage
+}
+export interface ReportPdfLayout {
+  header: ReportBand
+  footer: ReportBand
 }
 export interface PresentationSettings {
   company: { version: number; presentation: Partial<DocumentPresentation> }

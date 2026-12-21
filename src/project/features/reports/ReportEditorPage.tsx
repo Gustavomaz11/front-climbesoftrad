@@ -24,6 +24,7 @@ import { reportImageTypes } from './report-images'
 import { useReportImages } from './use-report-images'
 import type { ReportExamSummary } from './report.types'
 import { ReportToolbar } from './components/ReportToolbar'
+import { ReportBandView } from './components/ReportBandView'
 import './report-editor.css'
 import './templates/report-templates.css'
 import { CompletedReportView } from './CompletedReportView'
@@ -362,14 +363,16 @@ const ReportEditor = ({ examId }: { examId: string }) => {
           className="report-document mx-auto min-h-[1120px] bg-white px-8 py-12 shadow-sm sm:px-16 sm:py-16"
           style={{ zoom: documentZoom }}
         >
-          {presentation.headerText && <p className="mb-8 whitespace-pre-line text-center font-semibold">
+          {presentation.reportLayout ? <ReportBandView side="header" band={presentation.reportLayout.header} />
+            : presentation.headerText && <p className="mb-8 whitespace-pre-line text-center font-semibold">
             {presentation.headerText}
           </p>}
           <div className="report-draft-body">
             <div ref={setPreviewHost} className="report-template-preview report-editor-chrome" />
             <EditorContent editor={editor} />
           </div>
-          {presentation.footerText && <p className="mt-12 whitespace-pre-line text-center text-xs text-muted-foreground">
+          {presentation.reportLayout ? <ReportBandView side="footer" band={presentation.reportLayout.footer} />
+            : presentation.footerText && <p className="mt-12 whitespace-pre-line text-center text-xs text-muted-foreground">
             {presentation.footerText}
           </p>}
         </article>

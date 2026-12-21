@@ -2,6 +2,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, CircleCheck, FileDown, Printer, Send } from 'lucide-react'
 import { ReportWorkspace, ReportWorkspaceHeader } from './components/ReportWorkspace'
+import { ReportPaper } from './components/ReportPaper'
 import { Button } from '../../components/ui/Button'
 import { SendReportModal } from './SendReportModal'
 import { DocumentSignatureBlock } from '../physicians/components/DocumentSignatureBlock'
@@ -16,7 +17,8 @@ function useReportImageStatus(editor: Editor | null) {
   const [result, setResult] = useState<{ editor: Editor; state: 'loading' | 'ready' | 'error' } | null>(null)
   useEffect(() => {
     if (!editor || editor.isDestroyed) return
-    const images = Array.from(editor.view.dom.querySelectorAll('img'))
+    const root = editor.view.dom.closest('.completed-report') ?? editor.view.dom
+    const images = Array.from(root.querySelectorAll('img'))
     const check = () => {
       const failed = images.some(image => image.complete && !image.naturalWidth)
       setResult({ editor, state: failed ? 'error' : images.every(image => image.complete) ? 'ready' : 'loading' })
@@ -131,10 +133,7 @@ export const CompletedReportView = ({
     </div>
   )
   const paper = (
-    <article className="report-document completed-report mx-auto min-h-[1120px] w-full max-w-[850px] bg-card px-6 py-10 shadow-sm sm:px-16 sm:py-14">
-      <p className="mb-6 whitespace-pre-line text-center font-semibold">
-        {document.presentation.headerText}
-      </p>
+    <ReportPaper presentation={document.presentation}>
       <div className="mb-8 border-b border-border pb-5 text-sm">
         <h2 className="text-xl font-bold">{document.exam.patientName}</h2>
         <p className="mt-2">
@@ -151,10 +150,7 @@ export const CompletedReportView = ({
           {document.version}
         </p>
       </DocumentSignatureBlock>
-      <p className="mt-8 whitespace-pre-line text-center text-xs text-muted-foreground">
-        {document.presentation.footerText}
-      </p>
-    </article>
+    </ReportPaper>
   )
   if (layout === 'hospital') {
     return (
