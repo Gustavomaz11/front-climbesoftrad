@@ -48,6 +48,12 @@ export interface ReportPdfLayout {
   header: ReportBand
   footer: ReportBand
 }
+export interface ReportLayoutUnit {
+  id: string
+  name: string
+  active: boolean
+  hasLayout: boolean
+}
 export interface PresentationSettings {
   company: { version: number; presentation: Partial<DocumentPresentation> }
   unit: { version: number; presentation: Partial<DocumentPresentation> }

@@ -1,9 +1,20 @@
-import type { ReportBand, ReportPdfLayout } from '../companies/company.types'
+import type { PresentationSettings, ReportBand, ReportPdfLayout } from '../companies/company.types'
 
 // A4 with 12 mm on either side. x and y are percentages of the free space
 // after fitting the image, so no placement can crop the artwork.
 export const printableWidthMm = 186
 export const hasBandContent = (band: ReportBand) => Boolean(band.image || band.text.trim())
+
+export function originalReportLayout(headerText = '', footerText = ''): ReportPdfLayout {
+  return {
+    header: { widthMm: printableWidthMm, heightMm: 30, text: headerText },
+    footer: { widthMm: printableWidthMm, heightMm: 20, text: footerText },
+  }
+}
+
+export function unitReportLayout({ unit, effective }: PresentationSettings) {
+  return unit.presentation.reportLayout ?? originalReportLayout(effective.headerText, effective.footerText)
+}
 
 export function imageTravel(width: number, height: number, aspect: number, scale: number) {
   const fittedWidth = Math.min(width, height * aspect) * scale / 100

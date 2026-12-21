@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { imageTravel, moveWithinBand, reportPageSpacing } from './report-layout'
+import { imageTravel, moveWithinBand, originalReportLayout, reportPageSpacing, unitReportLayout } from './report-layout'
 
 describe('Report page layout', () => {
+  it('opens the unit template or the original document text, ignoring the former shared template', () => {
+    const company = { version: 7, presentation: { reportLayout: originalReportLayout('Geral', 'Antigo') } }
+    const effective = { headerText: 'Nome da unidade', footerText: 'Contato', signatureText: 'Assinatura' }
+    const unit = { version: 2, presentation: {} }
+    expect(unitReportLayout({ company, effective, unit })).toEqual(originalReportLayout('Nome da unidade', 'Contato'))
+    const reportLayout = originalReportLayout('Personalizado', '')
+    expect(unitReportLayout({ company, effective, unit: { ...unit, presentation: { reportLayout } } })).toEqual(reportLayout)
+    expect(originalReportLayout()).toMatchObject({ header: { text: '' }, footer: { text: '' } })
+  })
+
   it('keeps portrait images and wide banners inside their own areas at any scale', () => {
     expect(imageTravel(180, 30, 0.5, 100)).toEqual({ x: 165, y: 0 })
     expect(imageTravel(180, 30, 9, 100)).toEqual({ x: 0, y: 10 })
